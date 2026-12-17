@@ -38,16 +38,6 @@
             android:exported="true"
             android:multiprocess="false" />
 
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="com.oneroot.s26u99491.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
-
         <meta-data
             android:name="moe.shizuku.client.V3_SUPPORT"
             android:value="true" />

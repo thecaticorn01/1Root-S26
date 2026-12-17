@@ -69,7 +69,7 @@
     <string name="info_subtitle">Target, safety and credits</string>
     <string name="header_target">Target</string>
     <string name="header_credits">Credits</string>
-    <string name="credits_body">Forked from woshigenm/CVE-2026-99491 under the MIT license. The One UI theme is adapted from the OneSU manager theme by jonrazta89/OneSU.</string>
+    <string name="credits_body">Forked from woshigenm/CVE-2026-99491 under the MIT license.</string>
 
     <string name="dialog_root_manager">Root manager</string>
     <string name="picker_hint">Detected apps that ship a KernelSU ksud binary.</string>

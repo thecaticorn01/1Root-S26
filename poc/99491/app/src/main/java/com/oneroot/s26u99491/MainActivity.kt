@@ -149,8 +149,6 @@ private fun MagicRootApp() {
     val selectedManager by ExploitController.selectedManager.collectAsState()
     val disableModules by ExploitController.disableModules.collectAsState()
     val autoSoftReboot by ExploitController.autoSoftReboot.collectAsState()
-    val onesuDlProgress by ExploitController.onesuDownloadProgress.collectAsState()
-    val onesuDlStatus by ExploitController.onesuDownloadStatus.collectAsState()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showClean by remember { mutableStateOf(false) }
@@ -184,9 +182,6 @@ private fun MagicRootApp() {
                         onThemeDark = { themeDark = it },
                         onThemeAmoled = { themeAmoled = it },
                         onThemeMono = { themeMono = it },
-                        onesuDlProgress = onesuDlProgress,
-                        onesuDlStatus = onesuDlStatus,
-                        onDownloadOneSu = { ExploitController.downloadOneSuManager() },
                         shizukuStatus = shizukuStatus,
                         managers = managers,
                         selectedManager = selectedManager,
@@ -285,9 +280,6 @@ private fun RootScreen(
     onThemeDark: (Boolean) -> Unit,
     onThemeAmoled: (Boolean) -> Unit,
     onThemeMono: (Boolean) -> Unit,
-    onesuDlProgress: Int,
-    onesuDlStatus: String,
-    onDownloadOneSu: () -> Unit,
     shizukuStatus: ShizukuStatus,
     managers: List<SuManager>,
     selectedManager: SuManager?,
@@ -424,26 +416,6 @@ private fun RootScreen(
                 enabled = !busy && shizukuStatus == ShizukuStatus.GRANTED,
                 divider = false,
                 onClick = onDeploy
-            )
-        }
-
-        GroupHeader("OneSU Manager")
-        Group {
-            val dlLabel = when {
-                onesuDlProgress in 0..99 -> "Downloading $onesuDlProgress%"
-                onesuDlProgress == 100 -> "Install"
-                else -> "Download"
-            }
-            ActionRow(
-                glyph = Glyph.Download,
-                title = "Download OneSU Manager",
-                subtitle = if (onesuDlStatus.isNotBlank()) onesuDlStatus else "OneSU_Samsung_v3.3.1_32794-05098c6b-release.apk",
-                trailing = dlLabel,
-                trailingColor = if (onesuDlProgress in 0..99) Palette.Warn else Palette.Accent,
-                iconTint = Palette.Accent,
-                enabled = onesuDlProgress !in 0..99,
-                divider = false,
-                onClick = onDownloadOneSu
             )
         }
 
@@ -695,7 +667,7 @@ private fun InfoScreen(version: String) {
                 Spacer(Modifier.height(14.dp))
                 Text("jonrazta89", textStyle(14f, Palette.Text, FontWeight.SemiBold))
                 Spacer(Modifier.height(4.dp))
-                Text("OneSU, S26U port, and app integration", textStyle(13f, Palette.Muted, lineHeight = 18f))
+                Text("S26U port and app integration", textStyle(13f, Palette.Muted, lineHeight = 18f))
                 Spacer(Modifier.height(14.dp))
                 Text("Thank You", textStyle(14f, Palette.Text, FontWeight.SemiBold))
                 Spacer(Modifier.height(4.dp))

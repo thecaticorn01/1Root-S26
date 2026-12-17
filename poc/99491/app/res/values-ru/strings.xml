@@ -69,7 +69,7 @@
     <string name="info_subtitle">Цель, безопасность и авторы</string>
     <string name="header_target">Цель</string>
     <string name="header_credits">Благодарности</string>
-    <string name="credits_body">Форк woshigenm/CVE-2026-99491 под лицензией MIT. Тема One UI адаптирована из темы менеджера OneSU (jonrazta89/OneSU).</string>
+    <string name="credits_body">Форк woshigenm/CVE-2026-99491 под лицензией MIT.</string>
 
     <string name="dialog_root_manager">Менеджер root</string>
     <string name="picker_hint">Найдены приложения, содержащие бинарник ksud от KernelSU.</string>
