@@ -611,8 +611,11 @@ int ksu_materialize(void)
 
     /* ko_patch reads this to seed ksu_manager_appid for late-load. */
     if (appid > 0) {
-        snprintf(symbuf, sizeof(symbuf), "%d", appid);
-        setenv("CVE_KSU_MANAGER_APPID", symbuf, 1);
+        char appidbuf[16];
+
+        /* separate buffer: symbuf holds the syms path in patch_av[3] */
+        snprintf(appidbuf, sizeof(appidbuf), "%d", appid);
+        setenv("CVE_KSU_MANAGER_APPID", appidbuf, 1);
     } else {
         const char *ae = getenv("CVE_KSU_MANAGER_APPID");
         if (ae && atoi(ae) > 0) appid = atoi(ae);
