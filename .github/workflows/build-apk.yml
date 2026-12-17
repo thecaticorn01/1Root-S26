@@ -36,11 +36,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # NOTE: do not use android-actions/setup-android@v3 here -- it tries
+      # to install the legacy "tools" package, which no longer exists in
+      # current SDK metadata ("Failed to find package 'tools'"). The
+      # ubuntu runners already ship an SDK at $ANDROID_HOME, so install
+      # the needed packages directly with sdkmanager.
       - name: Install Android packages
         run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.2.12479018"
 
       - name: Set up Gradle
