@@ -367,7 +367,7 @@ static int grant_root(void)
     int fd = -1;
     long rc, g;
 
-    /* Try prctl-based KernelSU grant first (works on newer KSU/OneSU forks). */
+    /* Try prctl-based KernelSU grant first (works on newer KSU forks). */
     errno = 0;
     rc = syscall(SYS_prctl, 0xdeadbeefu, 0u, 0u, 0u, 0u);
     printf("[ksu] prctl grant rc=%ld errno=%d uid=%d euid=%d\n", rc, errno,
@@ -901,7 +901,7 @@ static void ensure_ksud_path(void)
         snprintf(g_ksud, sizeof(g_ksud), "%s", ks);
 }
 
-/* OneSU's `late-load` daemonizes before it runs the module stages and only
+/* The manager ksud's `late-load` daemonizes before it runs the module stages and only
  * force-stops/restarts the manager after every stage finishes.  Watching the
  * manager pid is therefore a reliable completion signal: until it changes (or
  * appears, if the manager was not running), late-load is still applying module
@@ -992,7 +992,7 @@ static int stage_install(void)
                     "ln -sf /data/adb/ksud /data/adb/ksu/bin/ksud",
                     out, sizeof(out), 10000);
 
-    /* The kernel module is already live, so OneSU's late-load command skips
+    /* The kernel module is already live, so ksud late-load skips
      * loading its own (possibly mismatched) ko and instead runs the full
      * late-load userspace path. That path installs ksud assets, applies
      * stage scripts, and starts the su-request broker which drives the
@@ -1020,7 +1020,7 @@ static int stage_install(void)
                     out, sizeof(out), 15000);
 
     /* Apply module/userspace stages now. late-load should handle this, but on
-     * some OneSU/LKM setups modules still don't activate until a soft reboot.
+     * some LKM setups modules still don't activate until a soft reboot.
      * Running these explicitly (best-effort) makes active modules take effect
      * in the current session when the kernel supports it. */
     rc = stage_cmd("/data/adb/ksud post-fs-data", out, sizeof(out), 60000);

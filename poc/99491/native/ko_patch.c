@@ -1048,7 +1048,7 @@ static int patch_vermagic(uint8_t **pdata, size_t *plen, const char *magic,
     blob[old_size + 9 + magic_len] = 0;
 
     /* Preferred: reuse an existing zero-filled gap (file size unchanged,
-     * proven path for modules that have one, e.g. stock/OneSU-style
+     * proven path for modules that have one, e.g. stock-style
      * layouts). */
     if (find_modinfo_gap(&ef, data, len, new_size, &new_off) == 0) {
         memcpy(data + new_off, blob, new_size);
