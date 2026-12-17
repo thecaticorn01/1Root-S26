@@ -156,7 +156,6 @@ private fun MagicRootApp() {
     var showClean by remember { mutableStateOf(false) }
     var showManagers by remember { mutableStateOf(false) }
     var showProfiles by remember { mutableStateOf(false) }
-    var warningManager by remember { mutableStateOf<SuManager?>(null) }
 
     BackHandler(enabled = tab != 0) { tab = 0 }
 
@@ -247,7 +246,7 @@ private fun MagicRootApp() {
             managers = managers,
             selected = selectedManager,
             onSelect = { pkg ->
-                warningManager = managers.firstOrNull { it.packageName == pkg }
+                ExploitController.selectSuManager(pkg)
                 showManagers = false
             },
             onDismiss = { showManagers = false }
@@ -264,17 +263,6 @@ private fun MagicRootApp() {
                 showProfiles = false
             },
             onDismiss = { showProfiles = false }
-        )
-    }
-
-    warningManager?.let { manager ->
-        ManagerWarningDialog(
-            manager = manager,
-            onContinue = {
-                ExploitController.selectSuManager(manager.packageName)
-                warningManager = null
-            },
-            onCancel = { warningManager = null }
         )
     }
 
@@ -1111,56 +1099,6 @@ private fun ManagerPickerDialog(
             }
             Spacer(Modifier.height(18.dp))
             SecondaryButton(stringResource(R.string.close), Modifier.fillMaxWidth(), onClick = onDismiss)
-        }
-    }
-}
-
-@Composable
-private fun ManagerWarningDialog(
-    manager: SuManager,
-    onContinue: () -> Unit,
-    onCancel: () -> Unit
-) {
-    var remaining by remember(manager.packageName) { mutableIntStateOf(5) }
-    LaunchedEffect(manager.packageName) {
-        for (s in 5 downTo 1) {
-            delay(1000)
-            remaining = s - 1
-        }
-    }
-    Dialog(
-        onDismissRequest = onCancel,
-        properties = DialogProperties(
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false
-        )
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(Palette.SurfaceHigh)
-                .padding(20.dp)
-        ) {
-            Text(stringResource(R.string.warning_title), textStyle(21f, Palette.Danger, FontWeight.Bold))
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.warning_selected, manager.label, manager.packageName),
-                textStyle(14f, Palette.TextDim, lineHeight = 20f)
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                stringResource(R.string.warning_body),
-                textStyle(15f, Palette.Danger, FontWeight.SemiBold, lineHeight = 22f)
-            )
-            Spacer(Modifier.height(20.dp))
-            PrimaryButton(
-                label = if (remaining > 0) stringResource(R.string.warning_wait, remaining) else stringResource(R.string.continue_label),
-                enabled = remaining == 0,
-                onClick = onContinue
-            )
-            Spacer(Modifier.height(10.dp))
-            SecondaryButton(stringResource(R.string.cancel), Modifier.fillMaxWidth(), onClick = onCancel)
         }
     }
 }

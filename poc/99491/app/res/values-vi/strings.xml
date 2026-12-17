@@ -77,12 +77,7 @@
     <string name="selected">Đã chọn</string>
     <string name="close">Đóng</string>
     <string name="cancel">Hủy</string>
-    <string name="continue_label">Tiếp tục</string>
 
-    <string name="warning_title">Cảnh báo về trình quản lý KernelSU</string>
-    <string name="warning_selected">Bạn đã chọn %1$s (%2$s).</string>
-    <string name="warning_body">ONLY use the OneSU app from https://github.com/jonrazta89/OneSU/releases/ Other kernel managers WONT WORK.</string>
-    <string name="warning_wait">Đọc cảnh báo (%1$ds)</string>
 
     <string name="clean_dialog_title">Dọn dẹp thư mục làm việc</string>
     <string name="clean_dialog_body">Xóa %1$s? Nếu có tiến trình khai thác hoặc dấu PARKED, script sẽ từ chối. Không được kill tiến trình đang parked.</string>

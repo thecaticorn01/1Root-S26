@@ -77,12 +77,7 @@
     <string name="selected">Selected</string>
     <string name="close">Close</string>
     <string name="cancel">Cancel</string>
-    <string name="continue_label">Continue</string>
 
-    <string name="warning_title">KernelSU manager warning</string>
-    <string name="warning_selected">You selected %1$s (%2$s).</string>
-    <string name="warning_body">ONLY use the OneSU app from https://github.com/jonrazta89/OneSU/releases/ Other kernel managers WONT WORK.</string>
-    <string name="warning_wait">Read warning (%1$ds)</string>
 
     <string name="clean_dialog_title">Clean workspace</string>
     <string name="clean_dialog_body">Remove %1$s? If an exploit process or PARKED marker is present, the script refuses. Do not kill a parked process.</string>
