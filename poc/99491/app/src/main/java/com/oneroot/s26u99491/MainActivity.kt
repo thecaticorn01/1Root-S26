@@ -152,6 +152,7 @@ private fun MagicRootApp() {
     val disableModules by ExploitController.disableModules.collectAsState()
     val autoSoftReboot by ExploitController.autoSoftReboot.collectAsState()
     val advancedMode by ExploitController.advancedMode.collectAsState()
+    val deployed by ExploitController.deployed.collectAsState()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showClean by remember { mutableStateOf(false) }
@@ -181,31 +182,21 @@ private fun MagicRootApp() {
                 when (page) {
                     0 -> RootScreen(
                         busy = busy,
-                        version = appVersion(context),
                         shizukuStatus = shizukuStatus,
-                        managers = managers,
+                        deployed = deployed,
+                        outcome = outcome,
+                        logs = logs,
                         selectedManager = selectedManager,
-                        profiles = profiles,
-                        selectedProfile = selectedProfile,
-                        deviceRelease = deviceRelease,
-                        disableModules = disableModules,
-                        autoSoftReboot = autoSoftReboot,
                         onGrant = { ExploitController.requestShizuku() },
                         onDeploy = { ExploitController.deploy() },
                         onRun = { ExploitController.run() },
-                        onClean = { showClean = true },
-                        onOpenProfiles = { showProfiles = true },
-                        onPickManager = {
-                            ExploitController.refreshSuManagers()
-                            showManagers = true
-                        },
                         onOpenManager = { ExploitController.openKernelSu(context) },
-                        onToggleModules = {
-                            ExploitController.setDisableModules(!disableModules)
+                        onOpenSettings = { tab = 1 },
+                        onOpenLogs = {
+                            settingsSub = "logs"
+                            tab = 1
                         },
-                        onToggleAutoSoftReboot = {
-                            ExploitController.setAutoSoftReboot(!autoSoftReboot)
-                        }
+                        onCopyLogs = { ExploitController.copyLog(context) }
                     )
                     1 -> SettingsScreen(
                         version = appVersion(context),
@@ -368,24 +359,18 @@ private fun MagicRootApp() {
 @Composable
 private fun RootScreen(
     busy: Boolean,
-    version: String,
     shizukuStatus: ShizukuStatus,
-    managers: List<SuManager>,
+    deployed: Boolean,
+    outcome: RunOutcome?,
+    logs: List<LogEntry>,
     selectedManager: SuManager?,
-    profiles: List<DeviceProfile>,
-    selectedProfile: DeviceProfile?,
-    deviceRelease: String,
-    disableModules: Boolean,
-    autoSoftReboot: Boolean,
     onGrant: () -> Unit,
     onDeploy: () -> Unit,
     onRun: () -> Unit,
-    onClean: () -> Unit,
-    onOpenProfiles: () -> Unit,
-    onPickManager: () -> Unit,
     onOpenManager: () -> Unit,
-    onToggleModules: () -> Unit,
-    onToggleAutoSoftReboot: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenLogs: () -> Unit,
+    onCopyLogs: () -> Unit
 ) {
     Column(
         Modifier
@@ -417,35 +402,6 @@ private fun RootScreen(
 
         Spacer(Modifier.height(22.dp))
 
-        Group {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Palette.Accent.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    GlyphIcon(Glyph.Shield, Palette.Accent, Modifier.size(24.dp))
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(Build.MODEL, textStyle(19f, Palette.Text, FontWeight.SemiBold))
-                    Spacer(Modifier.height(3.dp))
-                    Text(Build.DISPLAY, textStyle(13f, Palette.Muted))
-                }
-            }
-            GroupDivider(startPadding = 20.dp)
-            InfoRow(stringResource(R.string.label_kernel), System.getProperty("os.version") ?: stringResource(R.string.unknown))
-            InfoRow(stringResource(R.string.label_android), Build.VERSION.RELEASE)
-            InfoRow(stringResource(R.string.label_app), "v$version", divider = false)
-        }
-
         GroupHeader(stringResource(R.string.header_setup))
         Group {
             ActionRow(
@@ -467,115 +423,96 @@ private fun RootScreen(
             )
             ActionRow(
                 glyph = Glyph.Shield,
-                title = selectedProfile?.label ?: "Device profile",
-                subtitle = selectedProfile?.let { p ->
-                    val buildTag = p.release.substringAfter("abogki", p.id).substringBefore("-4k").ifBlank { p.id }
-                    val match = if (p.release == deviceRelease) "matched" else "manual"
-                    val badge = if (p.tested) "✓ Verified" else "✕ Not verified"
-                    val beta = if (p.beta.isNotBlank()) " · ${p.beta}" else ""
-                    val oneUi = if (p.oneUi.isNotBlank()) " · ${p.oneUi}" else ""
-                    "$buildTag$oneUi$beta · $badge · $match"
-                } ?: if (profiles.isEmpty()) "No bundled profiles" else "Select profile for this build",
-                trailing = if (selectedProfile != null) "Change" else "Select",
-                trailingColor = if (selectedProfile?.tested == true) Palette.Success else Palette.Danger,
-                iconTint = if (selectedProfile?.tested == true) Palette.Success else Palette.Danger,
-                enabled = !busy && profiles.isNotEmpty(),
-                onClick = onOpenProfiles
-            )
-            ActionRow(
-                glyph = Glyph.Download,
-                title = stringResource(R.string.deploy_payload),
-                subtitle = stringResource(R.string.deploy_subtitle),
-                trailing = stringResource(R.string.action_deploy),
-                enabled = !busy && shizukuStatus == ShizukuStatus.GRANTED,
-                divider = false,
-                onClick = onDeploy
-            )
-        }
-
-        GroupHeader(stringResource(R.string.header_root_manager))
-        Group {
-            ActionRow(
-                glyph = Glyph.Shield,
                 title = stringResource(R.string.su_manager),
                 subtitle = selectedManager?.let { "${it.label} · ${it.packageName}" }
-                    ?: if (managers.isEmpty()) {
-                        stringResource(R.string.no_manager_found)
-                    } else {
-                        stringResource(R.string.select_manager)
-                    },
-                trailing = if (selectedManager != null) stringResource(R.string.action_change) else stringResource(R.string.action_select),
+                    ?: stringResource(R.string.select_manager),
+                trailing = if (selectedManager != null) stringResource(R.string.action_open) else stringResource(R.string.action_select),
                 trailingColor = if (selectedManager != null) Palette.Success else Palette.Accent,
                 iconTint = if (selectedManager != null) Palette.Success else Palette.Accent,
                 enabled = !busy,
-                divider = selectedManager != null,
-                onClick = onPickManager
-            )
-            if (selectedManager != null) {
-                ActionRow(
-                    glyph = Glyph.Bolt,
-                    title = stringResource(R.string.open_manager),
-                    subtitle = stringResource(R.string.open_manager_subtitle),
-                    trailing = stringResource(R.string.action_open),
-                    enabled = !busy,
-                    onClick = onOpenManager
-                )
-            }
-            ActionRow(
-                glyph = Glyph.Box,
-                title = stringResource(R.string.disable_modules),
-                subtitle = stringResource(R.string.disable_modules_subtitle),
-                trailing = if (disableModules) stringResource(R.string.action_on) else stringResource(R.string.action_off),
-                trailingColor = if (disableModules) Palette.Warn else Palette.Muted,
-                iconTint = if (disableModules) Palette.Warn else Palette.Muted,
-                enabled = !busy,
-                onClick = onToggleModules
-            )
-            ActionRow(
-                glyph = Glyph.Power,
-                title = stringResource(R.string.auto_soft_reboot),
-                subtitle = stringResource(R.string.auto_soft_reboot_subtitle),
-                trailing = if (autoSoftReboot) stringResource(R.string.action_on) else stringResource(R.string.action_off),
-                trailingColor = if (autoSoftReboot) Palette.Success else Palette.Muted,
-                iconTint = if (autoSoftReboot) Palette.Success else Palette.Muted,
-                enabled = !busy,
                 divider = false,
-                onClick = onToggleAutoSoftReboot
+                onClick = { if (selectedManager != null) onOpenManager() else onOpenSettings() }
             )
         }
 
-        Spacer(Modifier.height(14.dp))
-        PrimaryButton(
-            stringResource(R.string.start_exploit),
-            enabled = !busy && shizukuStatus == ShizukuStatus.GRANTED && selectedManager != null,
-            onClick = onRun
-        )
+        Spacer(Modifier.height(18.dp))
+
+        // Single-step CTA: advances through Grant -> Deploy -> Start ->
+        // Open manager as each stage completes.
+        val stepLabel: String
+        val stepEnabled: Boolean
+        val stepAction: () -> Unit
+        when {
+            busy -> {
+                stepLabel = stringResource(R.string.step_running)
+                stepEnabled = false
+                stepAction = {}
+            }
+            shizukuStatus == ShizukuStatus.NOT_RUNNING -> {
+                stepLabel = stringResource(R.string.step_shizuku_not_running)
+                stepEnabled = false
+                stepAction = {}
+            }
+            shizukuStatus == ShizukuStatus.NOT_GRANTED -> {
+                stepLabel = stringResource(R.string.step_grant_shizuku)
+                stepEnabled = true
+                stepAction = onGrant
+            }
+            outcome == RunOutcome.ROOTED -> {
+                stepLabel = stringResource(R.string.step_open_manager)
+                stepEnabled = selectedManager != null
+                stepAction = onOpenManager
+            }
+            !deployed -> {
+                stepLabel = stringResource(R.string.deploy_payload)
+                stepEnabled = true
+                stepAction = onDeploy
+            }
+            selectedManager == null -> {
+                stepLabel = stringResource(R.string.start_exploit)
+                stepEnabled = false
+                stepAction = {}
+            }
+            else -> {
+                stepLabel = stringResource(R.string.start_exploit)
+                stepEnabled = true
+                stepAction = onRun
+            }
+        }
+        PrimaryButton(stepLabel, enabled = stepEnabled, onClick = stepAction)
         Spacer(Modifier.height(8.dp))
         Text(
             when {
-                selectedManager == null ->
-                    stringResource(R.string.start_hint_no_manager)
-                shizukuStatus == ShizukuStatus.GRANTED -> stringResource(R.string.start_hint_ready)
+                busy -> stringResource(R.string.start_hint_ready)
                 shizukuStatus == ShizukuStatus.NOT_GRANTED -> stringResource(R.string.start_hint_grant)
-                else -> stringResource(R.string.start_hint_shizuku)
+                shizukuStatus == ShizukuStatus.NOT_RUNNING -> stringResource(R.string.start_hint_shizuku)
+                outcome == RunOutcome.ROOTED -> stringResource(R.string.step_hint_rooted)
+                !deployed -> stringResource(R.string.step_hint_deploy)
+                selectedManager == null -> stringResource(R.string.start_hint_no_manager)
+                else -> stringResource(R.string.start_hint_ready)
             },
             textStyle(12.5f, Palette.Muted2),
             Modifier.padding(start = 4.dp)
         )
 
-        GroupHeader(stringResource(R.string.header_maintenance))
+        GroupHeader(stringResource(R.string.home_recent_output))
         Group {
-            ActionRow(
-                glyph = Glyph.Trash,
-                title = stringResource(R.string.clean_workspace),
-                subtitle = stringResource(R.string.clean_subtitle),
-                trailing = stringResource(R.string.action_clean),
-                trailingColor = Palette.Muted,
-                iconTint = Palette.Muted,
-                enabled = !busy,
-                divider = false,
-                onClick = onClean
-            )
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                if (logs.isEmpty()) {
+                    Text(
+                        stringResource(R.string.no_output),
+                        textStyle(13f, Palette.TextDim),
+                        Modifier.padding(8.dp)
+                    )
+                } else {
+                    logs.takeLast(6).forEach { entry -> LogRow(entry) }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton(stringResource(R.string.copy_log), Modifier.weight(1f), onClick = onCopyLogs)
+            SecondaryButton(stringResource(R.string.view_run_logs), Modifier.weight(1f), onClick = onOpenLogs)
         }
 
         Spacer(Modifier.height(24.dp))

@@ -45,7 +45,7 @@
     <string name="action_on">On</string>
     <string name="action_off">Off</string>
     <string name="start_exploit">Start exploit</string>
-    <string name="start_hint_no_manager">Select an installed KernelSU manager under Root manager.</string>
+    <string name="start_hint_no_manager">Select an installed KernelSU manager in Settings.</string>
     <string name="start_hint_ready">Runs run.sh and waits for DONE or FAIL.</string>
     <string name="start_hint_grant">Grant Shizuku access to enable deploy and start.</string>
     <string name="start_hint_shizuku">Start Shizuku and authorize ADB to continue.</string>
@@ -123,4 +123,12 @@
     <string name="log_delete_title">Delete run log?</string>
     <string name="log_delete_body">Delete %1$s? This cannot be undone.</string>
     <string name="run_log_copied">Run log copied</string>
+    <string name="step_grant_shizuku">Grant Shizuku</string>
+    <string name="step_running">Running…</string>
+    <string name="step_shizuku_not_running">Shizuku not running</string>
+    <string name="step_open_manager">Open root manager</string>
+    <string name="step_hint_deploy">Deploy the payload to stage it on this device.</string>
+    <string name="step_hint_rooted">Root is active. Open your manager to grant apps root access.</string>
+    <string name="home_recent_output">Recent output</string>
+    <string name="view_run_logs">View run logs</string>
 </resources>
