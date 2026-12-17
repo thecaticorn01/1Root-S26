@@ -1,9 +1,10 @@
 #!/bin/bash
 # Build the S26 Ultra (SM-S948U, 6.12.69 android16-6) CVE-2026-99491 port.
 #
-# No module blobs are embedded in the binary. The pinned OneSU 6.12 module,
-# ko-syms table and a KernelSU-family manager (e.g. me.weishu.kernelsu) are
-# required at run time; the endgame refuses to load a mismatched module.
+# No module blobs are embedded in the binary. At run time the endgame
+# extracts the selected KernelSU-family manager's own KO (matching this
+# device's KMI) from that manager's ksud, so any manager works; the
+# ko-syms table staged beside the binary is still required.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)

@@ -5,14 +5,15 @@
 #   - s26u_99491 (static exploit binary)
 #   - run.sh
 #   - ko-syms.txt
-#   - ksu_module.bin (pinned OneSU v3.3.1 Samsung 6.12 module; SHA-256 enforced at runtime)
+#   - ksu_module.bin (optional bundled fallback module; normally the KO is
+#                     extracted from the selected manager's ksud at run time)
 #
 # Usage:
 #   sh poc/99491/app/build_apk.sh
 #
 # Notes:
 # - Requires Android NDK r31 clang for the binary (CC override supported).
-# - The pinned module is the source-of-truth asset in poc/99491/assets.
+# - The optional bundled fallback module lives in poc/99491/assets/ksu_module.bin.
 # - Full APK packaging requires the Android/Gradle toolchain used by app/ (not run here).
 set -eu
 
@@ -34,14 +35,16 @@ CFLAGS="-O2 -static -Wall -Wextra -Wno-unused-parameter -Wno-unused-function"
 "$CC" -O2 -static -s -o "$APP/assets/s26u_99491" "$TMP/exp.o" "$TMP/hold.o" "$TMP/endgame.o" "$TMP/ko_patch.o"
 echo "built: $APP/assets/s26u_99491"
 
-# Copy pinned OneSU module into the APK asset name.
+# Copy the optional bundled fallback module into the APK asset name.
+# Not required: the binary extracts the selected manager's KO from its
+# ksud at run time and only uses this file if extraction fails.
 MOD="$POC/assets/ksu_module.bin"
 if [ -f "$MOD" ]; then
   cp -f "$MOD" "$APP/assets/ksu_module.bin"
-  echo "staged module: $APP/assets/ksu_module.bin"
+  echo "staged fallback module: $APP/assets/ksu_module.bin"
 else
-  echo "ERROR: pinned module not found at $MOD" >&2
-  exit 1
+  echo "WARNING: no bundled fallback module at $MOD; APK will rely on extracting the KO from the selected manager" >&2
+  rm -f "$APP/assets/ksu_module.bin"
 fi
 
 cp -f "$POC/assets/ko-syms.txt" "$APP/assets/ko-syms.txt"
