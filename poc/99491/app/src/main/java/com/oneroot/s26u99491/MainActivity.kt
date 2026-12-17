@@ -1146,45 +1146,6 @@ private fun BottomNav(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (Palette.useMaterial3) {
-        androidx.compose.material3.NavigationBar(modifier = modifier) {
-            androidx.compose.material3.NavigationBarItem(
-                selected = selected == 0,
-                onClick = { onSelect(0) },
-                icon = {
-                    GlyphIcon(
-                        Glyph.Shield,
-                        if (selected == 0) Palette.Accent else Palette.Muted,
-                        Modifier.size(24.dp)
-                    )
-                },
-                label = {
-                    Text(
-                        stringResource(R.string.tab_root),
-                        textStyle(12f, if (selected == 0) Palette.Text else Palette.Muted)
-                    )
-                }
-            )
-            androidx.compose.material3.NavigationBarItem(
-                selected = selected == 1,
-                onClick = { onSelect(1) },
-                icon = {
-                    GlyphIcon(
-                        Glyph.Info,
-                        if (selected == 1) Palette.Accent else Palette.Muted,
-                        Modifier.size(24.dp)
-                    )
-                },
-                label = {
-                    Text(
-                        stringResource(R.string.tab_settings),
-                        textStyle(12f, if (selected == 1) Palette.Text else Palette.Muted)
-                    )
-                }
-            )
-        }
-        return
-    }
     Column(modifier.background(Palette.Surface)) {
         Box(
             Modifier
