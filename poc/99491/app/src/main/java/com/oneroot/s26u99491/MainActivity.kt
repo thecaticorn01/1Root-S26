@@ -73,8 +73,6 @@ import com.oneroot.s26u99491.ui.GroupDivider
 import com.oneroot.s26u99491.ui.GroupHeader
 import com.oneroot.s26u99491.ui.InfoRow
 import com.oneroot.s26u99491.ui.MonoFamily
-import com.oneroot.s26u99491.ui.m3DarkScheme
-import com.oneroot.s26u99491.ui.m3LightScheme
 import com.oneroot.s26u99491.ui.PageTitle
 import com.oneroot.s26u99491.ui.Palette
 import com.oneroot.s26u99491.ui.ThemeConfig
@@ -177,8 +175,6 @@ private fun MagicRootApp() {
 
     BackHandler(enabled = tab != 0) { tab = 0 }
 
-    val m3Scheme = if (themeDark) m3DarkScheme() else m3LightScheme()
-    val themedContent: @Composable () -> Unit = {
     Box(
         Modifier
             .fillMaxSize()
@@ -297,12 +293,6 @@ private fun MagicRootApp() {
         )
     }
 
-    }
-    if (themeMode == "material3") {
-        androidx.compose.material3.MaterialTheme(colorScheme = m3Scheme, content = themedContent)
-    } else {
-        themedContent()
-    }
 
     if (showClean) {
         ConfirmCleanDialog(
