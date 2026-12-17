@@ -4,8 +4,6 @@
     <string name="app_title">1Root</string>
 
     <string name="tab_root">Root</string>
-    <string name="tab_console">控制台</string>
-    <string name="tab_info">信息</string>
 
     <string name="status_running">运行中</string>
     <string name="status_ready">就绪</string>

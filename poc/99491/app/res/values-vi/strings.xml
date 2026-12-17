@@ -4,8 +4,6 @@
     <string name="app_title">1Root</string>
 
     <string name="tab_root">Root</string>
-    <string name="tab_console">Bảng điều khiển</string>
-    <string name="tab_info">Thông tin</string>
 
     <string name="status_running">Đang chạy</string>
     <string name="status_ready">Sẵn sàng</string>

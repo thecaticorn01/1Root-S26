@@ -18,6 +18,7 @@ object SuManagers {
     private const val KEY_PACKAGE = "package"
     private const val KEY_DISABLE_MODULES = "disable_modules"
     private const val KEY_AUTO_SOFT_REBOOT = "auto_soft_reboot"
+    private const val KEY_ADVANCED_MODE = "advanced_mode"
 
     // Fallbacks only for launching a manager; detection stays dynamic.
     private val KNOWN = listOf(
@@ -92,6 +93,13 @@ object SuManagers {
 
     fun setAutoSoftReboot(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTO_SOFT_REBOOT, enabled).apply()
+    }
+
+    fun advancedMode(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ADVANCED_MODE, false)
+
+    fun setAdvancedMode(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ADVANCED_MODE, enabled).apply()
     }
 
     fun open(context: Context, packageName: String?): Boolean {

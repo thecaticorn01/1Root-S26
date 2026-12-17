@@ -4,8 +4,6 @@
     <string name="app_title">1Root</string>
 
     <string name="tab_root">Root</string>
-    <string name="tab_console">Консоль</string>
-    <string name="tab_info">Инфо</string>
 
     <string name="status_running">Выполняется</string>
     <string name="status_ready">Готово</string>
