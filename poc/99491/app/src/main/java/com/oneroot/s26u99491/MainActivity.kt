@@ -73,6 +73,8 @@ import com.oneroot.s26u99491.ui.GroupDivider
 import com.oneroot.s26u99491.ui.GroupHeader
 import com.oneroot.s26u99491.ui.InfoRow
 import com.oneroot.s26u99491.ui.MonoFamily
+import com.oneroot.s26u99491.ui.m3DarkScheme
+import com.oneroot.s26u99491.ui.m3LightScheme
 import com.oneroot.s26u99491.ui.PageTitle
 import com.oneroot.s26u99491.ui.Palette
 import com.oneroot.s26u99491.ui.ThemeConfig
@@ -134,6 +136,11 @@ private fun MagicRootApp() {
     var themeDark by rememberSaveable { mutableStateOf(prefs.getBoolean("dark", true)) }
     var themeAmoled by rememberSaveable { mutableStateOf(prefs.getBoolean("amoled", false)) }
     var themeMono by rememberSaveable { mutableStateOf(prefs.getBoolean("mono", false)) }
+    var themeMode by rememberSaveable { mutableStateOf(prefs.getString("mode", "material3") ?: "material3") }
+    androidx.compose.runtime.LaunchedEffect(themeMode) {
+        Palette.setMaterial3(themeMode == "material3")
+        prefs.edit().putString("mode", themeMode).apply()
+    }
     val themeConfig = ThemeConfig(AppThemeStyle.fromId(themeStyle), themeDark, themeAmoled, themeMono)
     androidx.compose.runtime.LaunchedEffect(themeConfig) {
         Palette.apply(themeConfig)
@@ -163,6 +170,8 @@ private fun MagicRootApp() {
 
     BackHandler(enabled = tab != 0) { tab = 0 }
 
+    val m3Scheme = if (themeDark) m3DarkScheme() else m3LightScheme()
+    val themedContent: @Composable () -> Unit = {
     Box(
         Modifier
             .fillMaxSize()
@@ -216,6 +225,8 @@ private fun MagicRootApp() {
                         autoSoftReboot = autoSoftReboot,
                         advancedMode = advancedMode,
                         busy = busy,
+                        themeMode = themeMode,
+                        onThemeMode = { themeMode = it },
                         onPickManager = {
                             ExploitController.refreshSuManagers()
                             showManagers = true
@@ -249,6 +260,8 @@ private fun MagicRootApp() {
                         autoSoftReboot = autoSoftReboot,
                         advancedMode = advancedMode,
                         busy = busy,
+                        themeMode = themeMode,
+                        onThemeMode = { themeMode = it },
                         onPickManager = {
                             ExploitController.refreshSuManagers()
                             showManagers = true
@@ -275,6 +288,13 @@ private fun MagicRootApp() {
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
         )
+    }
+
+    }
+    if (themeMode == "material3") {
+        androidx.compose.material3.MaterialTheme(colorScheme = m3Scheme, content = themedContent)
+    } else {
+        themedContent()
     }
 
     if (showClean) {
@@ -635,6 +655,8 @@ private fun SettingsScreen(
     autoSoftReboot: Boolean,
     advancedMode: Boolean,
     busy: Boolean,
+    themeMode: String,
+    onThemeMode: (String) -> Unit,
     onPickManager: () -> Unit,
     onOpenManager: () -> Unit,
     onOpenProfiles: () -> Unit,
@@ -661,6 +683,16 @@ private fun SettingsScreen(
 
                 GroupHeader(stringResource(R.string.settings_appearance))
                 Group {
+                    ActionRow(
+                        glyph = Glyph.Bolt,
+                        title = stringResource(R.string.settings_theme_mode),
+                        subtitle = if (themeMode == "material3") "Material 3" else "Traditional (legacy)",
+                        trailing = if (themeMode == "material3") "Material 3" else "Traditional",
+                        trailingColor = Palette.Accent,
+                        iconTint = Palette.Accent,
+                        divider = true,
+                        onClick = { onThemeMode(if (themeMode == "material3") "traditional" else "material3") }
+                    )
                     ActionRow(
                         glyph = Glyph.Bolt,
                         title = "Theme",

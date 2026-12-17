@@ -1,6 +1,9 @@
 package com.oneroot.s26u99491.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -95,6 +98,42 @@ private fun spec(style: AppThemeStyle): ThemeSpec = when (style) {
     AppThemeStyle.CRIMSON -> ThemeSpec(Color(0xFFD1001F), Color(0xFF1A1012), Color(0xFF241416), Color(0xFF341C20), Color(0xFFFFF6F7), Color(0xFFFFFFFF), Color(0xFFF8E6E9))
 }
 
+/** Material 3 dark scheme (lavender primary, near-black surfaces). */
+fun m3DarkScheme(): ColorScheme = darkColorScheme(
+    primary = Color(0xFFD0BCFF),
+    onPrimary = Color(0xFF381E72),
+    primaryContainer = Color(0xFF4F378B),
+    onPrimaryContainer = Color(0xFFEADDFF),
+    secondary = Color(0xFFCCC2DC),
+    background = Color(0xFF131218),
+    onBackground = Color(0xFFE6E0E9),
+    surface = Color(0xFF1E1D26),
+    onSurface = Color(0xFFE6E0E9),
+    surfaceVariant = Color(0xFF2A2933),
+    onSurfaceVariant = Color(0xFFCFC8D4),
+    outline = Color(0xFF938F99),
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410)
+)
+
+/** Material 3 light scheme. */
+fun m3LightScheme(): ColorScheme = lightColorScheme(
+    primary = Color(0xFF6750A4),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFEADDFF),
+    onPrimaryContainer = Color(0xFF21005D),
+    secondary = Color(0xFF625B71),
+    background = Color(0xFFFBF8FF),
+    onBackground = Color(0xFF1D1B20),
+    surface = Color(0xFFF4EFFA),
+    onSurface = Color(0xFF1D1B20),
+    surfaceVariant = Color(0xFFE7E0EC),
+    onSurfaceVariant = Color(0xFF49454F),
+    outline = Color(0xFF79747E),
+    error = Color(0xFFB3261E),
+    onError = Color(0xFFFFFFFF)
+)
+
 object Palette {
     var Bg by mutableStateOf(Color(0xFF1A1A1C))
         private set
@@ -124,6 +163,15 @@ object Palette {
         private set
     var Config by mutableStateOf(ThemeConfig())
         private set
+
+    /** When true, apply() remaps the palette onto the Material 3 schemes. */
+    var useMaterial3 by mutableStateOf(true)
+        private set
+
+    fun setMaterial3(enabled: Boolean) {
+        useMaterial3 = enabled
+        apply(Config)
+    }
 
     fun applyTheme(dark: Boolean) {
         apply(ThemeConfig(style = AppThemeStyle.ONEUI, dark = dark))
@@ -159,6 +207,19 @@ object Palette {
         Warn = if (config.monochrome) accent else if (dark) Color(0xFFFFB35C) else Color(0xFFB26A00)
         Danger = if (config.monochrome) accent else if (dark) Color(0xFFD93E36) else Color(0xFFC8312A)
         Log = if (dark) Color(0xFFD0D0D4) else Color(0xFF2A2A2E)
+        if (useMaterial3) {
+            val scheme = if (dark) m3DarkScheme() else m3LightScheme()
+            Bg = if (config.amoled && dark) Color(0xFF000000) else scheme.background
+            Surface = if (config.amoled && dark) Color(0xFF0A0A0A) else scheme.surface
+            SurfaceHigh = if (config.amoled && dark) Color(0xFF161616) else scheme.surfaceVariant
+            Line = scheme.outline.copy(alpha = 0.55f)
+            Text = scheme.onSurface
+            TextDim = scheme.onSurfaceVariant
+            Muted = scheme.onSurfaceVariant
+            Muted2 = scheme.outline
+            Accent = scheme.primary
+            Log = scheme.onSurfaceVariant
+        }
     }
 }
 

@@ -131,4 +131,5 @@
     <string name="step_hint_rooted">Root is active. Open your manager to grant apps root access.</string>
     <string name="home_recent_output">Recent output</string>
     <string name="view_run_logs">View run logs</string>
+    <string name="settings_theme_mode">Theme engine</string>
 </resources>
