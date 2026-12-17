@@ -954,8 +954,8 @@ static int patch_manager_appid(uint8_t *data, size_t len, uint32_t appid,
  * track_throne symbol append) and the loader crashed the kernel on it.
  */
 /* Find a zero-filled file region that no section occupies. */
-static int find_modinfo_gap(const struct elf_file *ef, size_t len,
-                            size_t need, size_t *out)
+static int find_modinfo_gap(const struct elf_file *ef, const uint8_t *data,
+                            size_t len, size_t need, size_t *out)
 {
     for (size_t off = 16; off <= len - need; off += 16) {
         int clash = 0;
@@ -976,19 +976,28 @@ static int find_modinfo_gap(const struct elf_file *ef, size_t len,
             clash = 1;
         if (clash)
             continue;
-        {
-            const uint8_t *p = NULL; /* checked below against caller data */
-            (void)p;
+        /* A hole can contain nonzero leftover bytes; only a fully
+         * zero-filled hole is safe to overwrite. Keep scanning. */
+        int nonzero = 0;
+        for (size_t k = off; k < off + need; k++) {
+            if (data[k] != 0) {
+                nonzero = 1;
+                break;
+            }
         }
+        if (nonzero)
+            continue;
         *out = off;
         return 0;
     }
     return -1;
 }
 
-static int patch_vermagic(uint8_t *data, size_t len, const char *magic,
+static int patch_vermagic(uint8_t **pdata, size_t *plen, const char *magic,
                           char *err, size_t errlen)
 {
+    uint8_t *data = *pdata;
+    size_t len = *plen;
     struct elf_file ef;
     int idx = -1;
     size_t old_off, old_size, magic_len, new_size, new_off, i;
@@ -1022,18 +1031,7 @@ static int patch_vermagic(uint8_t *data, size_t len, const char *magic,
         return -1;
     }
     new_size = old_size + 10 + magic_len; /* "vermagic=" + magic + NUL */
-    if (new_size > len || find_modinfo_gap(&ef, len, new_size, &new_off) != 0) {
-        set_err(err, errlen, "no_gap");
-        free(ef.secs);
-        return -1;
-    }
-    for (i = 0; i < new_size; i++) {
-        if (data[new_off + i] != 0) {
-            set_err(err, errlen, "gap_not_zero");
-            free(ef.secs);
-            return -1;
-        }
-    }
+
     blob = malloc(new_size);
     if (!blob) {
         set_err(err, errlen, "oom");
@@ -1048,15 +1046,63 @@ static int patch_vermagic(uint8_t *data, size_t len, const char *magic,
     memcpy(blob + old_size, "vermagic=", 9);
     memcpy(blob + old_size + 9, magic, magic_len);
     blob[old_size + 9 + magic_len] = 0;
-    memcpy(data + new_off, blob, new_size);
-    free(blob);
-    hdr = data + ef.shoff + (uint64_t)idx * (uint64_t)ef.shentsize;
-    wr64(hdr + 24, new_off);
-    wr64(hdr + 32, new_size);
-    free(ef.secs);
-    printf("VERMAGIC=padding off=%#zx size=%zu file=%zu\n",
-           new_off, new_size, len);
-    return 0;
+
+    /* Preferred: reuse an existing zero-filled gap (file size unchanged,
+     * proven path for modules that have one, e.g. stock/OneSU-style
+     * layouts). */
+    if (find_modinfo_gap(&ef, data, len, new_size, &new_off) == 0) {
+        memcpy(data + new_off, blob, new_size);
+        free(blob);
+        hdr = data + ef.shoff + (uint64_t)idx * (uint64_t)ef.shentsize;
+        wr64(hdr + 24, new_off);
+        wr64(hdr + 32, new_size);
+        free(ef.secs);
+        printf("VERMAGIC=padding off=%#zx size=%zu file=%zu\n",
+               new_off, new_size, len);
+        return 0;
+    }
+
+    /* Fallback: append the new .modinfo blob past EOF (16-byte aligned)
+     * and grow the file. Tightly packed modules (e.g. some fork-manager
+     * builds) have no hole large enough, which previously failed with
+     * ERR=vermagic:no_gap. Appending after the section header table is
+     * safe for ET_REL loading: the kernel loader follows each section
+     * via its shdr (sh_offset/sh_size), the section header table itself
+     * is untouched, and no other section moves. ef.secs holds copied
+     * header values, so it stays valid across the realloc; ef.shstr
+     * would dangle but is not used after this point. */
+    {
+        size_t append_off = (len + 15) & ~(size_t)15;
+        size_t new_len;
+        uint8_t *nd;
+
+        if (new_size > SIZE_MAX - append_off) {
+            set_err(err, errlen, "oom");
+            free(blob);
+            free(ef.secs);
+            return -1;
+        }
+        new_len = append_off + new_size;
+        nd = realloc(data, new_len);
+        if (!nd) {
+            set_err(err, errlen, "oom");
+            free(blob);
+            free(ef.secs);
+            return -1;
+        }
+        memset(nd + len, 0, append_off - len);
+        memcpy(nd + append_off, blob, new_size);
+        free(blob);
+        hdr = nd + ef.shoff + (uint64_t)idx * (uint64_t)ef.shentsize;
+        wr64(hdr + 24, append_off);
+        wr64(hdr + 32, new_size);
+        free(ef.secs);
+        *pdata = nd;
+        *plen = new_len;
+        printf("VERMAGIC=append off=%#zx size=%zu file=%zu\n",
+               append_off, new_size, new_len);
+        return 0;
+    }
 }
 
 int main(int argc, char **argv)
@@ -1129,7 +1175,7 @@ int main(int argc, char **argv)
 
     snprintf(vermagic, sizeof vermagic,
              "%s SMP preempt mod_unload modversions aarch64", argv[5]);
-    if (patch_vermagic(data, len, vermagic, err, sizeof err) != 0) {
+    if (patch_vermagic(&data, &len, vermagic, err, sizeof err) != 0) {
         printf("ERR=vermagic:%s\n", err);
         free(data);
         return 1;
