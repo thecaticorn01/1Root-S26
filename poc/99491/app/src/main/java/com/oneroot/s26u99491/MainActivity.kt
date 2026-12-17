@@ -73,6 +73,8 @@ import com.oneroot.s26u99491.ui.GroupDivider
 import com.oneroot.s26u99491.ui.GroupHeader
 import com.oneroot.s26u99491.ui.InfoRow
 import com.oneroot.s26u99491.ui.MonoFamily
+import com.oneroot.s26u99491.ui.m3DarkScheme
+import com.oneroot.s26u99491.ui.m3LightScheme
 import com.oneroot.s26u99491.ui.PageTitle
 import com.oneroot.s26u99491.ui.Palette
 import com.oneroot.s26u99491.ui.ThemeConfig
@@ -175,6 +177,8 @@ private fun MagicRootApp() {
 
     BackHandler(enabled = tab != 0) { tab = 0 }
 
+    val m3Scheme = if (themeDark) m3DarkScheme() else m3LightScheme()
+    val themedContent: @Composable () -> Unit = {
     Box(
         Modifier
             .fillMaxSize()
@@ -293,6 +297,13 @@ private fun MagicRootApp() {
         )
     }
 
+
+    }
+    if (themeMode == "material3") {
+        androidx.compose.material3.MaterialTheme(colorScheme = m3Scheme, content = themedContent)
+    } else {
+        themedContent()
+    }
 
     if (showClean) {
         ConfirmCleanDialog(
@@ -1135,6 +1146,45 @@ private fun BottomNav(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (Palette.useMaterial3) {
+        androidx.compose.material3.NavigationBar(modifier = modifier) {
+            androidx.compose.material3.NavigationBarItem(
+                selected = selected == 0,
+                onClick = { onSelect(0) },
+                icon = {
+                    GlyphIcon(
+                        Glyph.Shield,
+                        if (selected == 0) Palette.Accent else Palette.Muted,
+                        Modifier.size(24.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        stringResource(R.string.tab_root),
+                        textStyle(12f, if (selected == 0) Palette.Text else Palette.Muted)
+                    )
+                }
+            )
+            androidx.compose.material3.NavigationBarItem(
+                selected = selected == 1,
+                onClick = { onSelect(1) },
+                icon = {
+                    GlyphIcon(
+                        Glyph.Info,
+                        if (selected == 1) Palette.Accent else Palette.Muted,
+                        Modifier.size(24.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        stringResource(R.string.tab_settings),
+                        textStyle(12f, if (selected == 1) Palette.Text else Palette.Muted)
+                    )
+                }
+            )
+        }
+        return
+    }
     Column(modifier.background(Palette.Surface)) {
         Box(
             Modifier

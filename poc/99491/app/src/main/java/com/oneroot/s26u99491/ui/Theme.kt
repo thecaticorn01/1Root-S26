@@ -1,6 +1,9 @@
 package com.oneroot.s26u99491.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -95,37 +98,40 @@ private fun spec(style: AppThemeStyle): ThemeSpec = when (style) {
     AppThemeStyle.CRIMSON -> ThemeSpec(Color(0xFFD1001F), Color(0xFF1A1012), Color(0xFF241416), Color(0xFF341C20), Color(0xFFFFF6F7), Color(0xFFFFFFFF), Color(0xFFF8E6E9))
 }
 
-/** Material 3 color scheme (subset used by Palette; no library runtime). */
-data class M3Scheme(
-    val primary: Color,
-    val background: Color,
-    val surface: Color,
-    val surfaceVariant: Color,
-    val onSurface: Color,
-    val onSurfaceVariant: Color,
-    val outline: Color
-)
-
 /** Material 3 dark scheme (lavender primary, near-black surfaces). */
-fun m3DarkScheme(): M3Scheme = M3Scheme(
+fun m3DarkScheme(): ColorScheme = darkColorScheme(
     primary = Color(0xFFD0BCFF),
+    onPrimary = Color(0xFF381E72),
+    primaryContainer = Color(0xFF4F378B),
+    onPrimaryContainer = Color(0xFFEADDFF),
+    secondary = Color(0xFFCCC2DC),
     background = Color(0xFF131218),
+    onBackground = Color(0xFFE6E0E9),
     surface = Color(0xFF1E1D26),
-    surfaceVariant = Color(0xFF2A2933),
     onSurface = Color(0xFFE6E0E9),
+    surfaceVariant = Color(0xFF2A2933),
     onSurfaceVariant = Color(0xFFCFC8D4),
-    outline = Color(0xFF938F99)
+    outline = Color(0xFF938F99),
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410)
 )
 
 /** Material 3 light scheme. */
-fun m3LightScheme(): M3Scheme = M3Scheme(
+fun m3LightScheme(): ColorScheme = lightColorScheme(
     primary = Color(0xFF6750A4),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFEADDFF),
+    onPrimaryContainer = Color(0xFF21005D),
+    secondary = Color(0xFF625B71),
     background = Color(0xFFFBF8FF),
+    onBackground = Color(0xFF1D1B20),
     surface = Color(0xFFF4EFFA),
-    surfaceVariant = Color(0xFFE7E0EC),
     onSurface = Color(0xFF1D1B20),
+    surfaceVariant = Color(0xFFE7E0EC),
     onSurfaceVariant = Color(0xFF49454F),
-    outline = Color(0xFF79747E)
+    outline = Color(0xFF79747E),
+    error = Color(0xFFB3261E),
+    onError = Color(0xFFFFFFFF)
 )
 
 object Palette {
@@ -399,6 +405,17 @@ fun PrimaryButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    if (Palette.useMaterial3) {
+        androidx.compose.material3.Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(26.dp)
+        ) {
+            Text(label, textStyle(16f, Color.White, FontWeight.SemiBold))
+        }
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -422,6 +439,21 @@ fun SecondaryButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    if (Palette.useMaterial3) {
+        androidx.compose.material3.OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.height(52.dp),
+            shape = RoundedCornerShape(26.dp)
+        ) {
+            Text(
+                label,
+                textStyle(15f, if (enabled) Palette.Accent else Palette.Muted2, FontWeight.SemiBold),
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+        return
+    }
     Box(
         modifier = modifier
             .height(52.dp)
