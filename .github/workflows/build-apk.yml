@@ -1,17 +1,31 @@
-name: Build 1Root-S26 APK
+name: Build and Release 1Root-S26 APK
+
+# Builds the payload binary + release APK on every relevant event.
+# Publishing behavior:
+#   * push to main / manual dispatch on a branch  -> automated nightly
+#     pre-release (tag nightly-<date>-<short-sha>, never marked Latest)
+#   * push of a v* tag (or manual dispatch on a tag) -> stable release
+#     for that tag, marked Latest, with generated release notes
+#   * pull request -> build + artifact only, no release
 
 on:
   push:
-    branches: [ main ]
-    tags: [ 'v*' ]
+    branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,7 +46,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 9.3.1
+          gradle-version: 9.9.4
 
       - name: Build payload binary and stage assets
         working-directory: poc/99491/app
@@ -48,18 +62,38 @@ jobs:
           printf "sdk.dir=%s\n" "$ANDROID_HOME" > local.properties
           gradle clean assembleRelease --no-daemon --console=plain
 
-      - name: Prepare APK name
+      - name: Prepare APK and release metadata
         id: apk
         run: |
+          set -euo pipefail
           APK=$(ls poc/99491/app/build/outputs/apk/release/*.apk | head -1)
+          test -f "$APK"
+          python3 - "$APK" <<'EOF'
+          import sys, zipfile
+          names = zipfile.ZipFile(sys.argv[1]).namelist()
+          for required in ("assets/s26u_99491", "assets/run.sh", "classes.dex"):
+              assert required in names, f"missing {required} in APK"
+          print("APK contents OK")
+          EOF
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            VER="${GITHUB_REF#refs/tags/}"
-            OUT="1Root-S26-${VER}.apk"
+            TAG="${GITHUB_REF#refs/tags/}"
+            OUT="1Root-S26-${TAG}.apk"
+            echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
+            echo "release_name=1Root-S26 ${TAG}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "make_latest=true" >> "$GITHUB_OUTPUT"
           else
-            OUT="1Root-S26.apk"
+            SHORT_SHA="${GITHUB_SHA::7}"
+            STAMP="$(date -u +%Y%m%d)"
+            OUT="1Root-S26-nightly.apk"
+            echo "release_tag=nightly-${STAMP}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+            echo "release_name=1Root-S26 nightly ${STAMP} (${SHORT_SHA})" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "make_latest=false" >> "$GITHUB_OUTPUT"
           fi
           cp "$APK" "$OUT"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
+          ls -lh "$OUT"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -67,8 +101,32 @@ jobs:
           name: 1Root-S26-apk
           path: ${{ steps.apk.outputs.file }}
 
-      - name: Attach APK to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Publish stable GitHub Release
+        if: github.event_name != 'pull_request' && github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.apk.outputs.release_tag }}
+          name: ${{ steps.apk.outputs.release_name }}
+          prerelease: ${{ steps.apk.outputs.prerelease }}
+          make_latest: ${{ steps.apk.outputs.make_latest }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: ${{ steps.apk.outputs.file }}
+
+      - name: Publish nightly GitHub Release
+        if: github.event_name != 'pull_request' && github.ref_type != 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.apk.outputs.release_tag }}
+          name: ${{ steps.apk.outputs.release_name }}
+          prerelease: ${{ steps.apk.outputs.prerelease }}
+          make_latest: ${{ steps.apk.outputs.make_latest }}
+          fail_on_unmatched_files: true
+          body: |
+            Automated nightly build from `main`.
+
+            Commit: ${{ github.sha }}
+            Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            Install with: `adb install -r 1Root-S26-nightly.apk`
           files: ${{ steps.apk.outputs.file }}
