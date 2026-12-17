@@ -167,6 +167,13 @@ private fun MagicRootApp() {
     var showProfiles by remember { mutableStateOf(false) }
     var settingsSub by rememberSaveable { mutableStateOf("root") }
     var pendingProfile by remember { mutableStateOf<DeviceProfile?>(null) }
+    var showFirstRunManagerPrompt by remember { mutableStateOf(false) }
+    var firstRunManagerPromptDone by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedManager, managers) {
+        if (!firstRunManagerPromptDone && selectedManager == null && managers.isNotEmpty()) {
+            showFirstRunManagerPrompt = true
+        }
+    }
 
     BackHandler(enabled = tab != 0) { tab = 0 }
 
@@ -316,6 +323,22 @@ private fun MagicRootApp() {
                 showManagers = false
             },
             onDismiss = { showManagers = false }
+        )
+    }
+
+    if (showFirstRunManagerPrompt) {
+        ManagerPickerDialog(
+            managers = managers,
+            selected = selectedManager,
+            onSelect = { pkg ->
+                ExploitController.selectSuManager(pkg)
+                showFirstRunManagerPrompt = false
+                firstRunManagerPromptDone = true
+            },
+            onDismiss = {
+                showFirstRunManagerPrompt = false
+                firstRunManagerPromptDone = true
+            }
         )
     }
 
