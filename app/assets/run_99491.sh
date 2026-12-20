@@ -16,9 +16,10 @@ if [ ! -x "$D/s26u_99491" ]; then
   log "FAIL=missing_binary"
   exit 1
 fi
-if [ ! -f "$D/99491_ksu_module.bin" ]; then
-  log "FAIL=missing_pinned_module"
-  exit 1
+if [ ! -f "$D/99491_ksu_module.bin" ] && [ ! -f "$D/99491_ksu_module_6.1.bin" ]; then
+  # Not fatal: s26u_99491 extracts the selected manager's KO at run
+  # time; the bundled modules are only fallbacks.
+  log "[*] no bundled fallback module staged; KO will be extracted from the selected manager"
 fi
 
 export CVE99491_KSUD_STAGE="$D/ksud"
@@ -136,22 +137,13 @@ else
   exit 1
 fi
 
-# 6.1 kernels use the rebuilt far-jump OneSU module; 6.12/6.6 keep the pinned one.
-PROF_REL="$REL"
-if [ -n "$PROFILE" ]; then
-  R=$(grep '^release=' "$PROFILE" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '\r')
-  [ -z "$R" ] || PROF_REL="$R"
-fi
-MODULE="$D/99491_ksu_module.bin"
-case "$PROF_REL" in
-  6.1.*) [ -f "$D/99491_ksu_module_6.1.bin" ] && MODULE="$D/99491_ksu_module_6.1.bin" ;;
-esac
-if [ -f "$MODULE" ]; then
-  export CVE99491_MODULE="$MODULE"
-  log "[*] module file=$MODULE"
-else
-  log "FAIL=missing_pinned_module"
-  exit 1
+# Module choice happens inside s26u_99491: it extracts the selected
+# manager's KO for this device's KMI, falling back to the bundled
+# 99491_ksu_module*.bin staged beside it (6.1 far-jump build for 6.1
+# kernels). Do not force CVE99491_MODULE here (that would bypass
+# dynamic extraction); export it yourself to force a specific file.
+if [ -n "${CVE99491_MODULE:-}" ]; then
+  log "[*] module override from environment: $CVE99491_MODULE"
 fi
 
 if [ -n "${CVE98260_RELEASE:-}" ]; then
