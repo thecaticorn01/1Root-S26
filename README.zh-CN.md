@@ -24,7 +24,7 @@
 
 1. 安装 1Root APK。
 2. 启动并授权 **Shizuku**。
-3. 安装并使用 **OneSU**（1Root/KernelSU 管理器）：https://github.com/jonrazta89/OneSU/releases
+3. 安装并使用 **任意 KernelSU 家族管理器应用**（如 KernelSU、KernelSU-Next、ReSukiSU、FinaSU、BakaSU、OneSU）：所选管理器的 KO 将在运行时动态提取
 4. 打开 1Root，阅读并接受免责声明。
 5. 推荐使用 **Auto** 自动匹配 profile（或手动选择与 `uname -r`/构建完全一致的 profile）。
 6. 执行后按界面提示处理结果。
@@ -34,7 +34,7 @@
 
 - Root **非持久化**，重启后失效。
 - 如果一种方法失败，可尝试另一种方法。
-- 若显示 **PARKED**，先检查 OneSU/KernelSU 管理器是否已有 root，再重启/清理。
+- 若显示 **PARKED**，先检查你的 root 管理器应用是否已有 root，再重启/清理。
 - 部分 profile 为未验证/实验性（例如 SM-S9110 仅 99491；SM-F976B 的 98260 曾报告 panic）。
 
 ## 许可证 / 致谢

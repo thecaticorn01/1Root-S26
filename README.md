@@ -25,7 +25,7 @@
 
 - A supported Samsung device/build (exact kernel/profile match matters)
 - **Shizuku** installed and running (for shell permission flow)
-- **OneSU** (required for 1Root / KernelSU management): https://github.com/jonrazta89/OneSU/releases
+- **A KernelSU-family manager app** (any manager works — e.g. KernelSU, KernelSU-Next, ReSukiSU, FinaSU, BakaSU, OneSU): the selected manager's KO is extracted dynamically at run time
 
 ## Usage
 
@@ -35,12 +35,12 @@
 4. Choose **Auto** profile (recommended) or pick the exact matching profile.
 5. Select the exploit method (if needed) and start.
 6. If root succeeds, follow the on-screen result.
-7. Use **Copy Log** / export log if you need to share diagnostics.
+7. Open **Settings → Run logs** to view/export past run logs.
 
 ### If a method fails / PARKED
 
 - If one method fails, try the alternative method (98260 or 99491).
-- If the result is **PARKED**, check your KernelSU/OneSU manager for root access before rebooting/cleaning.
+- If the result is **PARKED**, check your root manager app for root access before rebooting/cleaning.
 - Reboot clears runtime root state (root is not persistent).
 
 ## Supported profiles (bundled)
@@ -85,7 +85,7 @@ sh app/build_apk.sh
 
 - [woshigenm](https://github.com/woshigenm) — CVE-2026-98260 / CVE-2026-99491 original PoC
 - [gsmchen](https://github.com/gsmchen) — CVE-2026-99491 Samsung S25 (SM-S936U) PoC
-- [jonrazta89](https://github.com/jonrazta89) — OneSU, S26U port, and app integration
+- [jonrazta89](https://github.com/jonrazta89) — S26U port and app integration
 
 Thank you @fahadalijaved @wr3cckl3ss @Vikramaditya015
 
