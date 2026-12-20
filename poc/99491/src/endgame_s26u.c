@@ -27,6 +27,7 @@
  * time (CVE99491_MODULE / CVE99491_KMI override both).
  */
 #define _GNU_SOURCE
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -47,12 +48,8 @@
 #include "s26u_runtime.h"
 #define KREL_S26U_DEFAULT "6.12.69-android16-6-pef2bbf9-abogkiS947BXXU7ZZLC-4k"
 #define KSU_PKG   "me.weishu.kernelsu"
-/* 6.12 / 6.6 devices keep the upstream OneSU module; 6.1 kernels use the
- * rebuilt module with the RKP far-jump veneer (see build-lkm.yml). */
-#define MODULE_SHA256 \
-    "0a45fdd0e95a3bbf7776a6e404dfd4d736590ed6ef9e3b817696802839215ec2"
-#define MODULE_SHA256_6_1 \
-    "00a4cd9a77cd3ad7089739baf646328f2b3e4e6a750aa72715f5631b2e81a6d2"
+#define KSU_EXTRACTED "/data/local/tmp/99491-ksu-extracted.ko"
+#define KMI_FALLBACK "android16-6.12"
 
 #define KSU_MAGIC1 0xdeadbeefU
 #define KSU_MAGIC2 0xcafebabeU
@@ -926,23 +923,6 @@ int ksu_materialize(void)
         printf("[-] stage ko-syms.txt beside the binary\n");
         return -1;
     }
-    if (sha256_file(module, shabuf) != 0) {
-        printf("[-] cannot hash %s\n", module);
-        return -1;
-    }
-    {
-        const char *want_sha = !strncmp(g_prof.release, "6.1.", 4) ? MODULE_SHA256_6_1
-                                                                    : MODULE_SHA256;
-
-        if (strcmp(shabuf, want_sha) != 0) {
-            printf("[-] module hash mismatch: %s\n", shabuf);
-            printf("[-] expected %s for %s; refusing to load\n", want_sha,
-                   g_prof.release);
-            return -1;
-        }
-    }
-    printf("[ksu] module=%s sha256=%s\n", module, shabuf);
-
     /* Stage the selected manager's ksud first: the kernel module below
      * is extracted from this ksud's embedded assets. */
     {
@@ -975,8 +955,15 @@ int ksu_materialize(void)
         } else {
             module = extract_module_for_manager(g_ksud, u.release);
             if (!module) {
-                module = pick_file(NULL, dir, "ksu_module.bin", modbuf,
-                                   sizeof(modbuf));
+                /* Bundled fallbacks by kernel: 6.1 uses the rebuilt
+                 * far-jump module, everything else the stock bundled
+                 * module; legacy ksu_module.bin name last. */
+                const char *bundled = !strncmp(u.release, "6.1.", 4)
+                    ? "99491_ksu_module_6.1.bin" : "99491_ksu_module.bin";
+                module = pick_file(NULL, dir, bundled, modbuf, sizeof(modbuf));
+                if (!module)
+                    module = pick_file(NULL, dir, "ksu_module.bin", modbuf,
+                                       sizeof(modbuf));
                 if (module)
                     printf("[!] manager KO extraction failed; using "
                            "bundled fallback %s\n", module);
@@ -985,7 +972,7 @@ int ksu_materialize(void)
     }
     if (!module) {
         printf("[-] no usable kernel module: manager KO extraction "
-               "failed and no bundled ksu_module.bin staged\n");
+               "failed and no bundled fallback module staged\n");
         return -1;
     }
     if (sha256_file(module, shabuf) == 0)
@@ -1196,9 +1183,11 @@ static int stage_install(void)
                    out, sizeof(out), 15000);
     printf("[ksu] temporary feature policy rc=%d\n", rc);
     if (rc != 0) {
-        (void)restore_feature_snapshot();
-        printf("[-] cannot set temporary OneSU feature policy; refusing incomplete setup\n");
-        return -1;
+        /* Best-effort only: feature names/support vary across managers
+         * (e.g. no shell_su_adb_only on some forks), and refusing here
+         * would lock out every non-OneSU manager. Continue with the
+         * manager's late-load defaults. */
+        printf("[!] temporary feature policy rc=%d (continuing; manager defaults apply)\n", rc);
     }
     int late_ok = 0;
     if (g_manager_pkg[0]) {
