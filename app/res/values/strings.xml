@@ -46,7 +46,7 @@
     <string name="action_on">On</string>
     <string name="action_off">Off</string>
     <string name="start_exploit">Start exploit</string>
-    <string name="start_hint_no_manager">Select an installed KernelSU manager under Root manager.</string>
+    <string name="start_hint_no_manager">Select an installed KernelSU manager in Settings.</string>
     <string name="start_hint_ready"></string>
     <string name="start_hint_grant">Grant Shizuku access to enable deploy and start.</string>
     <string name="start_hint_shizuku">Start Shizuku and authorize ADB to continue.</string>
