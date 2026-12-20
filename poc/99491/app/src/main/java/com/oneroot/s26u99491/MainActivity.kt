@@ -73,8 +73,9 @@ import com.oneroot.s26u99491.ui.GroupDivider
 import com.oneroot.s26u99491.ui.GroupHeader
 import com.oneroot.s26u99491.ui.InfoRow
 import com.oneroot.s26u99491.ui.MonoFamily
-import com.oneroot.s26u99491.ui.m3DarkScheme
-import com.oneroot.s26u99491.ui.m3LightScheme
+import com.oneroot.s26u99491.ui.officialColorScheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import com.oneroot.s26u99491.ui.PageTitle
 import com.oneroot.s26u99491.ui.Palette
 import com.oneroot.s26u99491.ui.ThemeConfig
@@ -138,8 +139,13 @@ private fun MagicRootApp() {
     var themeMono by rememberSaveable { mutableStateOf(prefs.getBoolean("mono", false)) }
     var themeMode by rememberSaveable { mutableStateOf(prefs.getString("mode", "material3") ?: "material3") }
     androidx.compose.runtime.LaunchedEffect(themeMode) {
-        Palette.setMaterial3(themeMode == "material3")
         prefs.edit().putString("mode", themeMode).apply()
+    }
+    val materialScheme = remember(themeMode, themeDark) {
+        if (themeMode == "material3") officialColorScheme(context, themeDark) else null
+    }
+    androidx.compose.runtime.LaunchedEffect(materialScheme) {
+        Palette.applyMaterialScheme(materialScheme)
     }
     val themeConfig = ThemeConfig(AppThemeStyle.fromId(themeStyle), themeDark, themeAmoled, themeMono)
     androidx.compose.runtime.LaunchedEffect(themeConfig) {
@@ -177,7 +183,6 @@ private fun MagicRootApp() {
 
     BackHandler(enabled = tab != 0) { tab = 0 }
 
-    val m3Scheme = if (themeDark) m3DarkScheme() else m3LightScheme()
     val themedContent: @Composable () -> Unit = {
     Box(
         Modifier
@@ -289,6 +294,7 @@ private fun MagicRootApp() {
         }
 
         BottomNav(
+            useMaterial3 = themeMode == "material3",
             selected = tab,
             onSelect = { tab = it },
             modifier = Modifier
@@ -299,7 +305,7 @@ private fun MagicRootApp() {
 
     }
     if (themeMode == "material3") {
-        androidx.compose.material3.MaterialTheme(colorScheme = m3Scheme, content = themedContent)
+        androidx.compose.material3.MaterialTheme(colorScheme = materialScheme ?: officialColorScheme(context, themeDark), content = themedContent)
     } else {
         themedContent()
     }
@@ -522,7 +528,17 @@ private fun RootScreen(
                 stepAction = onRun
             }
         }
-        PrimaryButton(stepLabel, enabled = stepEnabled, onClick = stepAction)
+        if (Palette.materialScheme != null) {
+            androidx.compose.material3.Button(
+                onClick = stepAction,
+                enabled = stepEnabled,
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) {
+                androidx.compose.material3.Text(stepLabel)
+            }
+        } else {
+            PrimaryButton(stepLabel, enabled = stepEnabled, onClick = stepAction)
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             when {
@@ -660,6 +676,39 @@ private fun colorFor(level: LogLevel): Color = when (level) {
 
 
 @Composable
+private fun ToggleRow(
+    glyph: Glyph,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    divider: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        GlyphIcon(glyph, if (checked) Palette.Accent else Palette.Muted, Modifier.size(24.dp))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, textStyle(16f, Palette.Text, FontWeight.SemiBold))
+            Spacer(Modifier.height(3.dp))
+            Text(subtitle, textStyle(13f, Palette.Muted))
+        }
+        Spacer(Modifier.width(12.dp))
+        androidx.compose.material3.Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled
+        )
+    }
+    if (divider) GroupDivider(startPadding = 20.dp)
+}
+
+@Composable
 private fun SettingsScreen(
     version: String,
     sub: String,
@@ -778,37 +827,30 @@ private fun SettingsScreen(
 
                 GroupHeader(stringResource(R.string.settings_run_options))
                 Group {
-                    ActionRow(
+                    ToggleRow(
                         glyph = Glyph.Box,
                         title = stringResource(R.string.disable_modules),
                         subtitle = stringResource(R.string.disable_modules_subtitle),
-                        trailing = if (disableModules) stringResource(R.string.action_on) else stringResource(R.string.action_off),
-                        trailingColor = if (disableModules) Palette.Warn else Palette.Muted,
-                        iconTint = if (disableModules) Palette.Warn else Palette.Muted,
+                        checked = disableModules,
                         enabled = !busy,
-                        onClick = onToggleModules
+                        onCheckedChange = { onToggleModules() }
                     )
-                    ActionRow(
+                    ToggleRow(
                         glyph = Glyph.Power,
                         title = stringResource(R.string.auto_soft_reboot),
                         subtitle = stringResource(R.string.auto_soft_reboot_subtitle),
-                        trailing = if (autoSoftReboot) stringResource(R.string.action_on) else stringResource(R.string.action_off),
-                        trailingColor = if (autoSoftReboot) Palette.Success else Palette.Muted,
-                        iconTint = if (autoSoftReboot) Palette.Success else Palette.Muted,
+                        checked = autoSoftReboot,
                         enabled = !busy,
-                        divider = true,
-                        onClick = onToggleAutoSoftReboot
+                        onCheckedChange = { onToggleAutoSoftReboot() }
                     )
-                    ActionRow(
+                    ToggleRow(
                         glyph = Glyph.Bolt,
                         title = stringResource(R.string.advanced_mode),
                         subtitle = stringResource(R.string.advanced_mode_subtitle),
-                        trailing = if (advancedMode) stringResource(R.string.action_on) else stringResource(R.string.action_off),
-                        trailingColor = if (advancedMode) Palette.Warn else Palette.Muted,
-                        iconTint = if (advancedMode) Palette.Warn else Palette.Muted,
+                        checked = advancedMode,
                         enabled = !busy,
                         divider = false,
-                        onClick = { onToggleAdvanced(!advancedMode) }
+                        onCheckedChange = { onToggleAdvanced(it) }
                     )
                 }
 
@@ -1141,10 +1183,40 @@ private fun RunLogViewerScreen(
 
 @Composable
 private fun BottomNav(
+    useMaterial3: Boolean,
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (useMaterial3) {
+        NavigationBar(modifier = modifier) {
+            NavigationBarItem(
+                selected = selected == 0,
+                onClick = { onSelect(0) },
+                icon = {
+                    GlyphIcon(
+                        Glyph.Shield,
+                        if (selected == 0) Palette.Accent else Palette.Muted,
+                        Modifier.size(24.dp)
+                    )
+                },
+                label = { androidx.compose.material3.Text(stringResource(R.string.tab_root)) }
+            )
+            NavigationBarItem(
+                selected = selected == 1,
+                onClick = { onSelect(1) },
+                icon = {
+                    GlyphIcon(
+                        Glyph.Info,
+                        if (selected == 1) Palette.Accent else Palette.Muted,
+                        Modifier.size(24.dp)
+                    )
+                },
+                label = { androidx.compose.material3.Text(stringResource(R.string.tab_settings)) }
+            )
+        }
+        return
+    }
     Column(modifier.background(Palette.Surface)) {
         Box(
             Modifier
