@@ -31,7 +31,7 @@ jobs:
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           SDKMANAGER=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | sort | tail -1)
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0"
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0"
 
       - name: Install NDK
         run: |

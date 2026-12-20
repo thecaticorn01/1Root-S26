@@ -79,6 +79,9 @@ import com.one.root.ui.MonoFamily
 import com.one.root.ui.PageTitle
 import com.one.root.ui.Palette
 import com.one.root.ui.PrimaryButton
+import com.one.root.ui.officialColorScheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import com.one.root.ui.SecondaryButton
 import com.one.root.ui.StatusDot
 import com.one.root.ui.Text
@@ -145,6 +148,7 @@ private fun MagicRootApp() {
     var themeDark by rememberSaveable { mutableStateOf(prefs.getBoolean("dark", true)) }
     var themeAmoled by rememberSaveable { mutableStateOf(prefs.getBoolean("amoled", false)) }
     var themeMono by rememberSaveable { mutableStateOf(prefs.getBoolean("mono", false)) }
+    var themeMode by rememberSaveable { mutableStateOf(prefs.getString("mode", "material3") ?: "material3") }
     val themeConfig = ThemeConfig(AppThemeStyle.fromId(themeStyle), themeDark, themeAmoled, themeMono)
     LaunchedEffect(themeConfig) {
         Palette.apply(themeConfig)
@@ -158,6 +162,15 @@ private fun MagicRootApp() {
             }
         }
     }
+    LaunchedEffect(themeMode) {
+        prefs.edit().putString("mode", themeMode).apply()
+    }
+    val materialScheme = remember(themeMode, themeDark) {
+        if (themeMode == "material3") officialColorScheme(context, themeDark) else null
+    }
+    LaunchedEffect(materialScheme) {
+        Palette.applyMaterialScheme(materialScheme)
+    }
     val logs by ExploitController.logs.collectAsState()
     val busy by ExploitController.busy.collectAsState()
     val outcome by ExploitController.outcome.collectAsState()
@@ -166,6 +179,7 @@ private fun MagicRootApp() {
     val selectedManager by ExploitController.selectedManager.collectAsState()
     val disableModules by ExploitController.disableModules.collectAsState()
     val autoSoftReboot by ExploitController.autoSoftReboot.collectAsState()
+    val advancedMode by ExploitController.advancedMode.collectAsState()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showClean by remember { mutableStateOf(false) }
@@ -194,6 +208,7 @@ private fun MagicRootApp() {
 
     BackHandler(enabled = tab != 0) { tab = 0 }
 
+    val themedContent: @Composable () -> Unit = {
     Box(
         Modifier
             .fillMaxSize()
@@ -257,11 +272,22 @@ private fun MagicRootApp() {
             }
 
             BottomNav(
+                useMaterial3 = themeMode == "material3",
                 selected = tab,
                 onSelect = { tab = it },
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+
+    }
+    if (themeMode == "material3") {
+        androidx.compose.material3.MaterialTheme(
+            colorScheme = materialScheme ?: officialColorScheme(context, themeDark),
+            content = themedContent
+        )
+    } else {
+        themedContent()
     }
 
     if (showDisclaimer) {
@@ -826,10 +852,40 @@ private fun ThemeToggle(
 
 @Composable
 private fun BottomNav(
+    useMaterial3: Boolean,
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (useMaterial3) {
+        NavigationBar(modifier = modifier) {
+            NavigationBarItem(
+                selected = selected == 0,
+                onClick = { onSelect(0) },
+                icon = {
+                    GlyphIcon(
+                        Glyph.Shield,
+                        if (selected == 0) Palette.Accent else Palette.Muted,
+                        Modifier.size(24.dp)
+                    )
+                },
+                label = { androidx.compose.material3.Text(stringResource(R.string.tab_root)) }
+            )
+            NavigationBarItem(
+                selected = selected == 1,
+                onClick = { onSelect(1) },
+                icon = {
+                    GlyphIcon(
+                        Glyph.Info,
+                        if (selected == 1) Palette.Accent else Palette.Muted,
+                        Modifier.size(24.dp)
+                    )
+                },
+                label = { androidx.compose.material3.Text(stringResource(R.string.tab_info)) }
+            )
+        }
+        return
+    }
     Column(modifier.background(Palette.Surface)) {
         Box(
             Modifier

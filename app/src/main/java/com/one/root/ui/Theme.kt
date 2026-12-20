@@ -384,6 +384,16 @@ fun PrimaryButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    if (Palette.materialScheme != null) {
+        androidx.compose.material3.Button(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth().height(48.dp),
+            enabled = enabled
+        ) {
+            androidx.compose.material3.Text(label)
+        }
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -407,6 +417,16 @@ fun SecondaryButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    if (Palette.materialScheme != null) {
+        androidx.compose.material3.OutlinedButton(
+            onClick = onClick,
+            modifier = modifier.height(48.dp),
+            enabled = enabled
+        ) {
+            androidx.compose.material3.Text(label)
+        }
+        return
+    }
     Box(
         modifier = modifier
             .height(48.dp)
