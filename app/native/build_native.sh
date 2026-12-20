@@ -47,4 +47,16 @@ echo "CC uid0 (A55 payload)"
     -o "$APP/assets/uid0" "$ROOT/src/uid0.c"
 
 chmod 755 "$APP/assets/uid0"
+echo "CC s26u_99491 (99491 payload, statically linked)"
+"$CC" -O2 -static -Wall -Wextra -Wno-unused-parameter -Wno-unused-function \
+    -c "$ROOT/poc/99491/src/exp.c" -o "$OBJ/exp99491.o"
+"$CC" -O2 -static -Wall -Wextra -Wno-unused-parameter -Wno-unused-function \
+    -c "$ROOT/poc/99491/src/hold.c" -o "$OBJ/hold99491.o"
+"$CC" -O2 -static -Wall -Wextra -Wno-unused-parameter -Wno-unused-function \
+    -c "$ROOT/poc/99491/src/endgame_s26u.c" -o "$OBJ/endgame99491.o"
+"$CC" -O2 -static -Wall -Wextra -Wno-unused-parameter -Wno-unused-function \
+    -Dmain=ko_patch_cli -c "$HERE/ko_patch.c" -o "$OBJ/ko_patch99491.o"
+"$CC" -O2 -static -s -o "$APP/assets/s26u_99491" \
+    "$OBJ/exp99491.o" "$OBJ/hold99491.o" "$OBJ/endgame99491.o" "$OBJ/ko_patch99491.o"
+chmod 755 "$APP/assets/s26u_99491"
 echo "built $OUT/libmagicroot.so, $OUT/magicroot and $APP/assets/uid0"
