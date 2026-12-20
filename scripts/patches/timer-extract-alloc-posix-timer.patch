@@ -1,0 +1,40 @@
+From: CVE-2026-98260 port
+Subject: [PATCH] timer-extract: fall back to alloc_posix_timer()
+
+Some arm64 builds (for example the Galaxy S26 Ultra 6.12.69 Samsung
+kernel) keep the posix-timers cache allocation in an out-of-line
+alloc_posix_timer() instead of inlining it into do_timer_create().
+find_cache_alloc_site() then reports "do_timer_create: no
+kmem_cache_alloc(posix_timers_cache) call" even though the bug is
+present in posix_cpu_timer_del().
+
+Try the same match inside alloc_posix_timer() when the do_timer_create
+scan finds nothing.
+
+Apply inside a checkout of https://github.com/YuKongA/CVE-2026-98260:
+
+    git apply -p1 scripts/patches/timer-extract-alloc-posix-timer.patch
+
+(or add the same or_else() block by hand).  The patch is not needed on
+kernels that already inline the allocation.
+---
+diff --git a/tools/extract/src/derive.rs b/tools/extract/src/derive.rs
+index 2a103b6..c7c5faa 100644
+--- a/tools/extract/src/derive.rs
++++ b/tools/extract/src/derive.rs
+@@ -529,7 +529,14 @@ pub fn derive(image: &Path) -> Result<Facts> {
+         .iter()
+         .filter_map(|name| syms.rel(name))
+         .collect();
+-    let timer_site = find_cache_alloc_site(&timer_code, posix_timers_cache, &timer_alloc_fns);
++    let timer_site = find_cache_alloc_site(&timer_code, posix_timers_cache, &timer_alloc_fns)
++        .or_else(|| {
++            // Some builds keep the allocation out of line in alloc_posix_timer()
++            // instead of inlining it into do_timer_create().
++            let rel = syms.rel("alloc_posix_timer")?;
++            let code = disassemble_function(&boot.kernel, rel, syms.extent(rel)).ok()?;
++            find_cache_alloc_site(&code, posix_timers_cache, &timer_alloc_fns)
++        });
+ 
+     let copy_process_function = syms.require("copy_process")?;
+     let copy_code = disassemble_function(

@@ -1,0 +1,43 @@
+name: Build OneSU LKM (far-jump fix)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lkm:
+    name: kernelsu.ko android14-6.1
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: ghcr.io/ylarod/ddk-min:android14-6.1-20260828
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Clone OneSU + apply far-jump patch
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory '*'
+          git clone --depth 1 https://github.com/jonrazta89/OneSU.git /tmp/OneSU
+          cd /tmp/OneSU
+          git apply --verbose "$GITHUB_WORKSPACE/poc/99491/patches/onesu-rkp-far-jump.patch"
+
+      - name: Build kernelsu.ko
+        run: |
+          set -euo pipefail
+          cd /tmp/OneSU/kernel
+          CONFIG_KSU=m CC=clang make -j"$(nproc)"
+          llvm-strip -d kernelsu.ko || true
+          ls -l kernelsu.ko
+          sha256sum kernelsu.ko
+          strings kernelsu.ko | grep -m1 vermagic || true
+
+      - name: Upload kernelsu.ko
+        uses: actions/upload-artifact@v7
+        with:
+          name: kernelsu-android14-6.1-farjump
+          path: /tmp/OneSU/kernel/kernelsu.ko
+          if-no-files-found: error

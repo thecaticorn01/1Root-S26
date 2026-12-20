@@ -1,79 +1,97 @@
-# 1Root-S26 (CVE-2026-99491)
+# 1Root
 
-Universal 1Root app for supported **Samsung Galaxy** devices (S26 family / A36) based on **CVE-2026-99491**.
+**1Root** is a Samsung-focused Android rooting app that bundles two exploit paths in one UI:
 
-> [!IMPORTANT]
-> For authorized security testing / research on devices you own only.
+- **CVE-2026-98260** (SELinux / KernelSU chain path)
+- **CVE-2026-99491** (Wacom / input path)
 
-## Supported devices / builds
+> [!CAUTION]
+> **Use at your own risk.** Rooting/exploit tools can crash, bootloop, soft-brick, wipe data, or damage your device. You are responsible for what you do with this software.
 
-| Device | Model | Build | Android | One UI | Status |
-|---|---|---|---:|---|---|
-| Galaxy S26 Ultra | SM-S948 | `S948USQS7BZL5` | 17 | One UI 9.0 | Tested |
-| Galaxy S26 Ultra | SM-S948 | `S948BXXS7BZL3` | 17 | One UI 9.0 | Tested |
-| Galaxy S26 Ultra | SM-S948 | `S948USQU7ZZLC` | 17 | One UI 9.5 Beta 3 | Tested |
-| Galaxy S26 Ultra | SM-S948 | `S948BXXU7ZZLC` | 17 | One UI 9.5 Beta 3 | Tested |
-| Galaxy S26+ | SM-S947 | `S947BXXU7ZZLC` | 17 | One UI 9.5 Beta 3 | Not tested |
-| Galaxy S26 | SM-S942 | `S942BXXU7ZZLC` | 17 | One UI 9.5 Beta 3 | Not tested |
-| Galaxy S26 FE | SM-S741 | `S741USQS4AZL3` | 17 | One UI 9.0 | Not tested |
-| Galaxy A55 | SM-A556E | `6.1.162-android14-11` | 14 | (TBD) | Not tested |
-| Galaxy A36 | SM-A366 | `A366EXXSDDZK4` | 17 | One UI 9.0 | Not tested |
+> [!WARNING]
+> **No warranty / no guarantee.** Profiles are build-specific. A profile that works on one firmware may fail on another. Some profiles are **unverified** or **experimental**.
 
-> The app auto-matches the device by `uname -r`. If your build is not listed, do not use a mismatched profile.
+## Highlights (v2.2)
 
-## Download
+- 1Root rebrand (`com.one.root`, v2.2)
+- Dual-CVE support (98260 + 99491)
+- Auto-detect + manual profile picker
+- Profile list grouped by family, with a separate **Tablets** folder
+- Badges for NEW / build / Android / One UI / TAB / verification status
+- Copy/export log from Root screen for diagnostics
+- PARKED-state guidance in-app
 
-- APK: see the repository **Releases** page (`1Root-S26.apk`).
+## Requirements
 
-## How to use
+- A supported Samsung device/build (exact kernel/profile match matters)
+- **Shizuku** installed and running (for shell permission flow)
+- **OneSU** (required for 1Root / KernelSU management): https://github.com/jonrazta89/OneSU/releases
 
-1. Install/start **Shizuku**.
-2. Open **1Root-S26** and confirm the **Device profile** (auto-matched or select manually).
-3. Grant **Shizuku access**.
-4. (Recommended) use **Download OneSU Manager** in the app and install OneSU.
-5. Select **OneSU** as the SU manager.
-6. Tap **Deploy payload**.
-7. Tap **Run/Start exploit** and wait for logs.
-8. Open **OneSU Manager**.
-9. If needed, do a **soft reboot** to activate modules/root state.
+## Usage
 
-Full guide: [`docs/1Root-S26-how-to-use.md`](docs/1Root-S26-how-to-use.md)
+1. Install the `1Root` APK.
+2. Start **Shizuku** and grant permission.
+3. Open **1Root** and read/accept the disclaimer.
+4. Choose **Auto** profile (recommended) or pick the exact matching profile.
+5. Select the exploit method (if needed) and start.
+6. If root succeeds, follow the on-screen result.
+7. Use **Copy Log** / export log if you need to share diagnostics.
 
-## Notes
+### If a method fails / PARKED
 
-- Use **OneSU** manager only.
-- Auto soft reboot is **OFF** by default.
-- Offsets/profiles are per-build; use the matching profile for your exact `uname -r`.
-- If it fails, check the Console and collect `/sdcard/cve99491.log`.
+- If one method fails, try the alternative method (98260 or 99491).
+- If the result is **PARKED**, check your KernelSU/OneSU manager for root access before rebooting/cleaning.
+- Reboot clears runtime root state (root is not persistent).
 
-## Build from source
+## Supported profiles (bundled)
+
+The app includes bundled profiles for Samsung devices/builds (phones and tablets).  
+**Use Auto-detect when possible.** Only use a manual profile when the kernel/build matches exactly.
+
+### Tablets
+- SM-X920 (Galaxy Tab S10 Ultra, Wi-Fi) — `6.1.162-android14-11-abX920XXSBEZK3` (98260 + 99491, unverified)
+- SM-X230 (Galaxy Tab A11+, Wi-Fi) — `6.1.162-android14-11-abX230XXS8CZL2` (98260 + 99491, unverified)
+
+### Phones (examples / bundled families)
+- Galaxy S26 / S26+ / S26 Ultra (SM-S942/S947/S948 series, multiple builds)
+- Galaxy S25 Ultra (SM-S938B)
+- Galaxy S24 Ultra / S24 FE (SM-S928B / SM-S741U)
+- Galaxy S23 (SM-S9110, **99491-only / experimental**)
+- Galaxy A56 / A55 / A36 / A24 / A16 (selected builds)
+- Galaxy Z Fold (SM-F971B / SM-F976B)
+
+### Important profile notes
+- **SM-S9110 (5.15.197, S23)**: 99491 profile only (experimental/unverified).
+- **SM-F976B (F976BXXS5AZL5)**: 99491 reported working; 98260 reported to panic on this build (do not assume 98260 is safe there).
+- Many profiles are marked **unverified** in-app. Verified means confirmed by real device evidence.
+
+For the exact per-build list, see the in-app profile picker.
+
+## Build (APK)
 
 ```sh
-# Build exploit binary
-cd poc/99491
-./build.sh
-
-# Stage payload assets for the APK
-cd app
-./build_apk.sh
-
-# Build APK (requires Android SDK/NDK + Gradle 9.x)
-gradle assembleRelease
+sh app/build_apk.sh
 ```
 
-## Project layout
+(Requires Android SDK/NDK and Java/Gradle environment configured for the project.)
 
-- `poc/99491/app/` — Android app (1Root-S26)
-- `poc/99491/src/` — CVE-2026-99491 exploit source
-- `poc/99491/app/assets/profiles/` — per-build runtime profiles / ko-syms
-- `docs/` — release notes and how-to guide
+## Safety / Legal
+
+- Educational/research/testing use only. Do not use on devices you do not own or have explicit permission to test.
+- Do not use this project for unauthorized access.
+- You are responsible for compliance with local laws and for any damage caused.
 
 ## Credits
 
-- **woshigenm** — CVE-2026-99491 original PoC
-- **gsmchen** — CVE-2026-99491 Samsung S25 (SM-S936U) PoC
-- **jonrazta89** — OneSU, S26U port, and app integration
+- [woshigenm](https://github.com/woshigenm) — CVE-2026-98260 / CVE-2026-99491 original PoC
+- [gsmchen](https://github.com/gsmchen) — CVE-2026-99491 Samsung S25 (SM-S936U) PoC
+- [jonrazta89](https://github.com/jonrazta89) — OneSU, S26U port, and app integration
 
-**Thank You:** @fahadalijaved @wr3cckl3ss & @Vikramaditya015
+Thank you @fahadalijaved @wr3cckl3ss @Vikramaditya015
 
-Licensed under the MIT License (see [`LICENSE`](LICENSE)).
+## License
+
+- Project license: [MIT](LICENSE) (see LICENSE)
+- Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
+If you redistribute binaries/releases, keep license notices and satisfy upstream license obligations (including source availability requirements where applicable).

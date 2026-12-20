@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">1Root</string>
+    <string name="app_title">OneRoot</string>
+
+    <string name="tab_root">Root</string>
+
+    <string name="status_running">运行中</string>
+    <string name="status_ready">就绪</string>
+
+    <string name="label_kernel">内核</string>
+    <string name="label_android">Android</string>
+    <string name="label_app">应用</string>
+    <string name="label_device">设备</string>
+    <string name="label_build">版本号</string>
+    <string name="label_workdir">工作目录</string>
+    <string name="unknown">未知</string>
+
+    <string name="header_setup">设置</string>
+    <string name="shizuku_access">Shizuku 授权</string>
+    <string name="shizuku_granted">已授权</string>
+    <string name="shizuku_not_granted">未授权</string>
+    <string name="shizuku_not_running">Shizuku 未运行</string>
+    <string name="action_granted">已授权</string>
+    <string name="action_grant">授权</string>
+    <string name="action_not_running">未运行</string>
+
+    <string name="deploy_payload">部署载荷</string>
+    <string name="deploy_subtitle">部署 S26U 载荷</string>
+    <string name="action_deploy">部署</string>
+
+    <string name="header_root_manager">Root 管理器</string>
+    <string name="su_manager">SU 管理器</string>
+    <string name="no_manager_found">未找到 KernelSU 管理器</string>
+    <string name="select_manager">选择已安装的 KernelSU 管理器</string>
+    <string name="action_change">更改</string>
+    <string name="action_select">选择</string>
+    <string name="open_manager">打开管理器</string>
+    <string name="open_manager_subtitle">启动所选的 KernelSU 应用</string>
+    <string name="action_open">打开</string>
+    <string name="disable_modules">禁用 KSU 模块</string>
+    <string name="disable_modules_subtitle">下次启动前将已安装模块标记为禁用</string>
+    <string name="auto_soft_reboot">自动软重启</string>
+    <string name="auto_soft_reboot_subtitle">确认 root 后立即软重启</string>
+    <string name="action_on">开</string>
+    <string name="action_off">关</string>
+    <string name="start_exploit">开始利用</string>
+    <string name="start_hint_no_manager">请在 Root 管理器下选择已安装的 KernelSU 管理器。</string>
+    <string name="start_hint_ready">运行 run.sh 并等待 DONE 或 FAIL。</string>
+    <string name="start_hint_grant">授予 Shizuku 权限以启用部署和启动。</string>
+    <string name="start_hint_shizuku">启动 Shizuku 并授权 ADB 以继续。</string>
+
+    <string name="header_maintenance">维护</string>
+    <string name="clean_workspace">清理工作区</string>
+    <string name="clean_subtitle">空闲时删除已部署文件</string>
+    <string name="action_clean">清理</string>
+
+    <string name="console_title">控制台</string>
+    <string name="console_subtitle">run.sh 的实时输出</string>
+    <string name="copy_log">复制日志</string>
+    <string name="export">导出</string>
+    <string name="output">输出</string>
+    <string name="no_output">暂无输出</string>
+    <string name="no_output_hint">开始利用后日志将显示在这里。</string>
+
+    <string name="info_title">信息</string>
+    <string name="info_subtitle">目标、安全与致谢</string>
+    <string name="header_target">目标</string>
+    <string name="header_credits">致谢</string>
+    <string name="credits_body">基于 woshigenm/CVE-2026-98260（MIT 许可证）修改。One UI 主题改编自 jonrazta89/OneSU 的 OneSU 管理器主题。</string>
+
+    <string name="dialog_root_manager">Root 管理器</string>
+    <string name="picker_hint">检测到包含 KernelSU ksud 二进制的应用。</string>
+    <string name="picker_empty">未找到 KernelSU 管理器。请安装后重新打开此界面。</string>
+    <string name="selected">已选择</string>
+    <string name="close">关闭</string>
+    <string name="cancel">取消</string>
+
+    <string name="warning_title">KernelSU 管理器警告</string>
+    <string name="warning_selected">你选择了 %1$s（%2$s）。</string>
+    <string name="warning_body">只允许使用 https://github.com/diabl0w/KernelSU/ 提供的 KernelSU 系列应用。其他内核管理器会导致内核 panic。</string>
+    <string name="warning_wait">请阅读警告（%1$ds）</string>
+
+    <string name="clean_dialog_title">清理工作区</string>
+    <string name="clean_dialog_body">要删除 %1$s 吗？如果存在利用进程或 PARKED 标记，脚本会拒绝执行。不要杀死驻留进程。</string>
+
+    <string name="outcome_root_active">Root 已激活</string>
+    <string name="outcome_parked">已驻留进程</string>
+    <string name="outcome_failed">利用失败</string>
+    <string name="outcome_message_rooted">利用完成：请打开 KernelSU 并执行软重启</string>
+    <string name="outcome_message_rooted_auto">利用完成：正在软重启以保持 root</string>
+    <string name="outcome_message_parked">启动器持有驻留僵尸进程（PARKED=1）。不要清理、重跑、锁屏或重启。请先按照 KernelSU 的说明操作。</string>
+    <string name="outcome_message_failed">请查看控制台输出。如果出现 PARKED=1，不要清理或重跑。</string>
+    <string name="open_kernelsu">打开 KernelSU</string>
+    <string name="soft_rebooted">我已软重启</string>
+    <string name="ok">确定</string>
+    <string name="no_link_app">没有可打开链接的应用</string>
+
+    <string name="manager_not_found">未找到 KernelSU 管理器。请手动打开，然后软重启。</string>
+
+    <string name="log_empty">当前日志为空</string>
+    <string name="clipboard_unavailable">剪贴板不可用</string>
+    <string name="export_failed">导出失败：%1$s</string>
+    <string name="log_copied">已复制 %1$d 行日志</string>
+
+    <string name="notif_channel_name">CVE-2026-98260 后台任务</string>
+    <string name="notif_channel_desc">利用、部署或清理任务运行期间保持运行的通知</string>
+    <string name="notif_title">CVE-2026-98260</string>
+    <string name="notif_text">后台任务正在运行</string>
+</resources>

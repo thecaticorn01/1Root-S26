@@ -48,3 +48,15 @@ out/
 # local build scratch
 local.properties
 .gradle/
+tools/log_decrypt_key.pem
+
+# local signing / release artifacts
+*.keystore
+*.zip
+app/*.apk
+app/OneRoot-release-key.zip
+
+# local scratch
+poc/
+tools/autoport/
+

@@ -1,0 +1,162 @@
+name: adapt-device
+
+# Port template. Put the target AP boot image in the repo (for example
+# prebuilt/<device>/boot.img.lz4), then run this workflow from the Actions tab
+# or with: gh workflow run adapt-device.yml -f image=... -f label=...
+#
+# The workflow never edits kernel_profile.h. It prints the timer-extract
+# verdict and, when a symbol-carrying vmlinux is supplied, the adapt.py table
+# entry. Review both, paste the entry, rebuild.
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Path to the target boot.img or boot.img.lz4
+        required: true
+        default: prebuilt/boot.img.lz4
+      label:
+        description: Device label for the generated profile entry
+        required: true
+        default: UNKNOWN
+      vmlinux:
+        description: Optional path to a matching vmlinux.elf (symbols)
+        required: false
+        default: ""
+      config:
+        description: Optional path to the matching kernel config
+        required: false
+        default: ""
+      cred_uid_off:
+        description: cred->uid offset (4 on 6.1, 8 on 6.12)
+        required: false
+        default: ""
+      off_task_cred:
+        description: task_struct->cred offset (hex, e.g. 0x838)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  adapt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DEMO_REPO: https://github.com/YuKongA/CVE-2026-98260
+      NDK_VERSION: r28c
+      API: 35
+
+    steps:
+      - name: Checkout target repo
+        uses: actions/checkout@v4
+
+      - name: Checkout reference engine
+        run: |
+          git clone --depth 1 "$DEMO_REPO" _demo
+          patch="$GITHUB_WORKSPACE/scripts/patches/timer-extract-alloc-posix-timer.patch"
+          if [ -f "$patch" ]; then
+            git -C _demo apply -p1 "$patch" ||
+              echo "::warning::alloc_posix_timer() patch did not apply (upstream changed?)"
+          fi
+
+      - name: Decompress boot image
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lz4
+          mkdir -p out input
+          case "$(head -c 8 "$IMAGE")" in
+            ANDROID!*) cp -f "$IMAGE" input/boot.img ;;
+            *)         lz4 -d -f "$IMAGE" input/boot.img ;;
+          esac
+          ls -l input/boot.img
+
+      - name: Build timer-extract
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo build
+        run: cargo build --release --manifest-path _demo/tools/extract/Cargo.toml
+
+      - name: Detect CVE-2026-98260 and derive offsets
+        run: |
+          set +e
+          cd _demo
+          ./tools/extract/target/release/timer-extract ../input/boot.img \
+            | tee ../out/extract.txt
+          echo "detect_exit=$?" | tee -a ../out/extract.txt
+          ./tools/extract/target/release/timer-extract ../input/boot.img --add \
+            | tee ../out/add.txt
+          echo "add_exit=$?" | tee -a ../out/add.txt
+          git add -N timer/kbuilds.h timer/kbuilds/
+          git diff -- timer/kbuilds.h timer/kbuilds/ > ../out/profile.diff
+          cat ../out/profile.diff
+          exit 0
+
+      - name: Verify the bug is present
+        run: |
+          grep -q 'vulnerable YES' out/extract.txt || {
+            echo "::error::vulnerable NO or not detected: stop here, this build is not a target"
+            exit 1
+          }
+
+      - name: Generate a profile entry
+        if: inputs.vmlinux != ''
+        env:
+          VMLINUX: ${{ inputs.vmlinux }}
+          CONFIG: ${{ inputs.config }}
+          LABEL: ${{ inputs.label }}
+          CRED_UID_OFF: ${{ inputs.cred_uid_off }}
+          OFF_TASK_CRED: ${{ inputs.off_task_cred }}
+        run: |
+          python3 -m venv .venv-adapt
+          . .venv-adapt/bin/activate
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet pyelftools capstone
+          extra=()
+          [ -n "$CONFIG" ] && extra+=(--config "$CONFIG")
+          [ -n "$CRED_UID_OFF" ] && extra+=(--cred-uid-off "$CRED_UID_OFF")
+          [ -n "$OFF_TASK_CRED" ] && extra+=(--off-task-cred "$OFF_TASK_CRED")
+          set +e
+          python scripts/adapt.py --vmlinux "$VMLINUX" --label "$LABEL" \
+            --out out/adapt "${extra[@]}" | tee out/adapt-report.txt
+          # Exit code 2 only means "review the flagged fields"; keep the artifact.
+          exit 0
+
+      - name: Install NDK
+        run: |
+          set -e
+          if [ -n "$ANDROID_NDK_LATEST_HOME" ] && [ -d "$ANDROID_NDK_LATEST_HOME" ]; then
+            echo "NDK=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          NDK_DIR="$RUNNER_TEMP/android-ndk-${NDK_VERSION}"
+          curl -fsSL -o "$RUNNER_TEMP/ndk.zip" \
+            "https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip"
+          unzip -q "$RUNNER_TEMP/ndk.zip" -d "$RUNNER_TEMP"
+          echo "NDK=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Build poc and uid0 with the committed profiles
+        run: |
+          make clean
+          make poc uid0 NDK="$NDK" API="$API"
+          cp build/poc build/uid0 out/ 2>/dev/null || true
+          file build/poc build/uid0
+
+      # The app, not the raw binaries, is what runs through Shizuku.  Keep the
+      # adaptation artifacts even when the Gradle/SDK step cannot run here.
+      - name: Build the root APK
+        continue-on-error: true
+        run: |
+          make apk NDK="$NDK" API="$API"
+          cp app/OneRoot-S26U-98260.apk out/ 2>/dev/null || true
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adapt-${{ inputs.label }}
+          path: out/
+          if-no-files-found: warn

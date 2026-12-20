@@ -1,0 +1,113 @@
+name: adapt-a55-6.1.162
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - a55-6.1.162
+
+permissions:
+  contents: read
+
+jobs:
+  extract-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DEMO_REPO: https://github.com/YuKongA/CVE-2026-98260
+      NDK_VERSION: r28c
+      API: 35
+
+    steps:
+      - name: Checkout target repo
+        uses: actions/checkout@v4
+
+      - name: Checkout reference 6.1 engine
+        run: git clone --depth 1 "$DEMO_REPO" _demo
+
+      - name: Install lz4 and decompress boot.img
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lz4
+          mkdir -p out input
+          lz4 -d -f prebuilt/boot.img.lz4 input/boot.img
+          ls -l input/boot.img
+
+      - name: Build timer-extract
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo build
+        run: cargo build --release --manifest-path _demo/tools/extract/Cargo.toml
+
+      - name: Detect CVE-2026-98260 and derive profile
+        run: |
+          set +e
+          cd _demo
+          ./tools/extract/target/release/timer-extract ../input/boot.img | tee ../out/extract.txt
+          echo "detect_exit=$?" | tee -a ../out/extract.txt
+          ./tools/extract/target/release/timer-extract ../input/boot.img --add | tee ../out/add.txt
+          echo "add_exit=$?" | tee -a ../out/add.txt
+          git diff -- timer/kbuilds.h timer/kbuilds/ > ../out/profile.diff
+          cat ../out/profile.diff
+          exit 0
+
+      - name: Install NDK
+        run: |
+          set -e
+          if [ -n "$ANDROID_NDK_LATEST_HOME" ] && [ -d "$ANDROID_NDK_LATEST_HOME" ]; then
+            echo "NDK=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          NDK_DIR="$RUNNER_TEMP/android-ndk-${NDK_VERSION}"
+          curl -fsSL -o "$RUNNER_TEMP/ndk.zip" \
+            "https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip"
+          unzip -q "$RUNNER_TEMP/ndk.zip" -d "$RUNNER_TEMP"
+          echo "NDK=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Show toolchain
+        run: |
+          ls "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin" | grep -E 'aarch64.*android35-clang$' | head
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android${API}-clang" --version | head -1
+
+      - name: Build main repo poc and uid0
+        run: |
+          make clean
+          make poc uid0 NDK="$NDK" API="$API"
+          file build/poc build/uid0
+          ls -l build/
+
+      - name: Build diagnostic probe
+        run: |
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android${API}-clang"
+          "$CC" -O2 -static -fno-pic -o out/probe tools/a55/probe.c
+          file out/probe
+
+      - name: Compile reference 6.1 timer for the device
+        run: |
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android${API}-clang"
+          cd _demo/timer
+          "$CC" -O2 -std=gnu11 -static -fno-stack-protector -fno-pic -I. \
+            -ffunction-sections -fdata-sections timer.c -o timer \
+            -Wl,--gc-sections -Wl,-s -Wl,--build-id=none \
+            -Wl,-z,norelro -pthread
+          file timer
+          ls -l timer
+
+      - name: Collect outputs
+        if: always()
+        run: |
+          mkdir -p out/kbuilds out/main
+          cp _demo/timer/kbuilds.h out/ 2>/dev/null || true
+          cp _demo/timer/kbuilds/*.h out/kbuilds/ 2>/dev/null || true
+          cp _demo/timer/timer out/timer 2>/dev/null || true
+          cp _demo/timer/timer.c out/timer.c 2>/dev/null || true
+          cp build/poc build/uid0 out/main/ 2>/dev/null || true
+          ls -lR out
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a55-6.1.162-extract
+          path: out/
+          if-no-files-found: warn

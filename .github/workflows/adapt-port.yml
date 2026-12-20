@@ -1,0 +1,255 @@
+name: adapt-port
+
+# Derive a complete CVE-2026-98260 profile from one boot image.
+#
+# Put the exact AP boot image of the target build in the repo (or a path the
+# runner can read), then run this workflow from the Actions tab:
+#
+#   gh workflow run adapt-port.yml --ref <branch> \
+#       -f image=prebuilt/<dev>/boot.img \
+#       -f label="SM-XXXX <BUILD> <kernel> (verified)"
+#
+# It confirms the bug is present, recovers kallsyms from the image, derives
+# every struct cve98260_profile field, writes out/port/{port.json,PORT.md,
+# profile-entry.c}, builds the ko-syms table from the installed manager's
+# kernelsu.ko (--manager-apk extracts it from libksud.so; --ko/--manager-ko
+# take an already extracted module), and uploads the bundle. With apply=true
+# it also commits the entry to a port/<release> branch and opens a PR.
+#
+# The manager step only proves that every undefined symbol of the module
+# exists in this kernel. Source/hook compatibility (kprobes, Defex, manager
+# detection) still needs the device run below.
+#
+# It never sets verified = 1: that stays a manual step after a clean device
+# run. See tools/port/port-manifest.json and docs/port-automation.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Path to the target boot.img / boot.img.lz4 / raw Image
+        required: true
+        default: prebuilt/boot.img.lz4
+      image_url:
+        description: Optional URL to download the image from (overrides image)
+        required: false
+        default: ""
+      label:
+        description: Device/build label for the profile row
+        required: true
+        default: UNKNOWN
+      manager_apk:
+        description: Optional installed KernelSU manager APK (extracts its kernelsu.ko)
+        required: false
+        default: ""
+      manager_apk_url:
+        description: Optional URL to download the manager APK from (overrides manager_apk)
+        required: false
+        default: ""
+      ko:
+        description: Optional path to an already extracted kernelsu.ko
+        required: false
+        default: ""
+      config:
+        description: Optional kernel config file (else use the image IKCONFIG)
+        required: false
+        default: ""
+      release:
+        description: Override the release read from the image
+        required: false
+        default: ""
+      timer_alloc:
+        description: Override timer_alloc (hex)
+        required: false
+        default: ""
+      cred_req:
+        description: Override cred_req (hex)
+        required: false
+        default: ""
+      cred_alloc:
+        description: Override cred_alloc (hex)
+        required: false
+        default: ""
+      task_cred:
+        description: Override off_task_cred (hex)
+        required: false
+        default: ""
+      cred_uid:
+        description: Override cred_uid_off (decimal)
+        required: false
+        default: ""
+      apply:
+        description: Commit the entry to a port/<release> branch and open a PR
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: adapt-port-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  derive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install lz4
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lz4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ko-syms dependency
+        run: python3 -m pip install --quiet pyelftools
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build the extractor
+        run: |
+          set -euo pipefail
+          if [ ! -d _demo/.git ]; then
+            git clone --depth 1 https://github.com/YuKongA/CVE-2026-98260 _demo
+          fi
+          patch="scripts/patches/timer-extract-alloc-posix-timer.patch"
+          if ! git -C _demo apply -p1 --check "$PWD/$patch" 2>/dev/null; then
+            git -C _demo apply -p1 "$PWD/$patch" \
+              || echo "::notice::alloc_posix_timer patch already present or no longer applies"
+          fi
+          cargo build --release --manifest-path _demo/tools/extract/Cargo.toml \
+            --bin timer-extract --bin dump
+          echo "$PWD/_demo/tools/extract/target/release" >> "$GITHUB_PATH"
+
+      - name: Decompress and gate on the vulnerability
+        id: gate
+        env:
+          IMAGE: ${{ inputs.image }}
+          IMAGE_URL: ${{ inputs.image_url }}
+        run: |
+          set -euo pipefail
+          mkdir -p out/port input
+          if [ -n "$IMAGE_URL" ]; then
+            curl -fL --retry 3 -o input/download.bin "$IMAGE_URL"
+            img=input/download.bin
+          else
+            img="$IMAGE"
+          fi
+          # Decompress by magic, not extension: LZ4 frame starts 02 21 4c 18.
+          magic=$(head -c4 "$img" | od -An -tx1 | tr -d ' \n')
+          if [ "$magic" = "02214c18" ]; then
+            lz4 -d -f "$img" input/boot.img
+            img=input/boot.img
+          fi
+          echo "image=$img" >> "$GITHUB_OUTPUT"
+          set +e
+          timer-extract "$img" | tee out/port/timer-extract.txt
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -eq 3 ]; then
+            echo "::error::kernel carries the upstream fix; nothing to port"
+            exit 1
+          elif [ "$rc" -ne 0 ]; then
+            echo "::error::timer-extract failed (exit $rc)"
+            exit 1
+          fi
+          grep -q "vulnerable YES" out/port/timer-extract.txt \
+            || { echo "::error::timer-extract did not report vulnerable YES"; exit 1; }
+
+      - name: Dump kallsyms from the image
+        run: |
+          set -euo pipefail
+          dump "${{ steps.gate.outputs.image }}" > out/port/kallsyms.txt
+          test -s out/port/kallsyms.txt
+          echo "symbols: $(grep -c . out/port/kallsyms.txt)"
+
+      - name: Derive the profile
+        id: derive
+        env:
+          IMG: ${{ steps.gate.outputs.image }}
+          LABEL: ${{ inputs.label }}
+          MANAGER_APK: ${{ inputs.manager_apk }}
+          MANAGER_APK_URL: ${{ inputs.manager_apk_url }}
+          KO: ${{ inputs.ko }}
+          CONFIG: ${{ inputs.config }}
+          RELEASE: ${{ inputs.release }}
+          TIMER_ALLOC: ${{ inputs.timer_alloc }}
+          CRED_REQ: ${{ inputs.cred_req }}
+          CRED_ALLOC: ${{ inputs.cred_alloc }}
+          TASK_CRED: ${{ inputs.task_cred }}
+          CRED_UID: ${{ inputs.cred_uid }}
+        run: |
+          set -euo pipefail
+          if [ -n "$MANAGER_APK_URL" ]; then
+            mkdir -p input
+            curl -fL --retry 3 -o input/manager.apk "$MANAGER_APK_URL"
+            MANAGER_APK=input/manager.apk
+          fi
+          extra=()
+          [ -n "$MANAGER_APK" ] && extra+=(--manager-apk "$MANAGER_APK")
+          [ -n "$KO" ]          && extra+=(--ko "$KO")
+          [ -n "$CONFIG" ]      && extra+=(--config "$CONFIG")
+          [ -n "$RELEASE" ]     && extra+=(--release "$RELEASE")
+          [ -n "$TIMER_ALLOC" ] && extra+=(--timer-alloc "$TIMER_ALLOC")
+          [ -n "$CRED_REQ" ]    && extra+=(--cred-req "$CRED_REQ")
+          [ -n "$CRED_ALLOC" ]  && extra+=(--cred-alloc "$CRED_ALLOC")
+          [ -n "$TASK_CRED" ]   && extra+=(--task-cred "$TASK_CRED")
+          [ -n "$CRED_UID" ]    && extra+=(--cred-uid "$CRED_UID")
+          set +e
+          python3 tools/port/port.py derive --image "$IMG" \
+            --kallsyms out/port/kallsyms.txt --label "$LABEL" \
+            --out out/port "${extra[@]}" | tee out/port/derive.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          # Exit 2 means warnings (e.g. assumed KDP): keep the bundle, review it.
+          if [ "$rc" -ge 3 ]; then
+            echo "::error::port.py could not derive the profile (exit $rc)"
+            exit "$rc"
+          fi
+          release=$(python3 -c 'import json;print(json.load(open("out/port/port.json"))["release"])')
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the port bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adapt-port-${{ steps.derive.outputs.release || 'report' }}
+          path: out/port
+
+      - name: Summarize
+        if: always()
+        run: |
+          if [ -f out/port/PORT.md ]; then
+            cat out/port/PORT.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Commit to a port branch
+        if: ${{ inputs.apply && steps.derive.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ steps.derive.outputs.release }}
+        run: |
+          set -euo pipefail
+          branch="port/$(printf '%s' "$RELEASE" | tr -c 'A-Za-z0-9._-' '_' | sed 's/_*$//')"
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add -A src/kernel_profile.h app/assets
+          if git diff --cached --quiet; then
+            echo "::notice::nothing new to commit; profile already present"
+            exit 0
+          fi
+          git commit -m "port: add $RELEASE profile (derived by adapt-port)"
+          git push -u origin "$branch"
+          gh pr create --title "port: $RELEASE" \
+            --body-file out/port/PORT.md \
+            --head "$branch" --base main \
+            || echo "::notice::PR already exists for $branch"
