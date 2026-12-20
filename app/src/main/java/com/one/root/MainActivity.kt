@@ -170,7 +170,6 @@ private fun MagicRootApp() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showClean by remember { mutableStateOf(false) }
     var showManagers by remember { mutableStateOf(false) }
-    var warningManager by remember { mutableStateOf<SuManager?>(null) }
     var showTheme by remember { mutableStateOf(false) }
     var showExploitPicker by remember { mutableStateOf(false) }
     var showDisclaimer by remember { mutableStateOf(true) }
@@ -321,21 +320,9 @@ private fun MagicRootApp() {
             managers = managers,
             selected = selectedManager,
             onSelect = { pkg ->
-                warningManager = managers.firstOrNull { it.packageName == pkg }
-                showManagers = false
+                ExploitController.selectSuManager(pkg)
             },
             onDismiss = { showManagers = false }
-        )
-    }
-
-    warningManager?.let { manager ->
-        ManagerWarningDialog(
-            manager = manager,
-            onContinue = {
-                ExploitController.selectSuManager(manager.packageName)
-                warningManager = null
-            },
-            onCancel = { warningManager = null }
         )
     }
 
@@ -967,77 +954,6 @@ private fun ManagerPickerDialog(
 }
 
 @Composable
-private fun ManagerWarningDialog(
-    manager: SuManager,
-    onContinue: () -> Unit,
-    onCancel: () -> Unit
-) {
-    var remaining by remember(manager.packageName) { mutableIntStateOf(5) }
-    LaunchedEffect(manager.packageName) {
-        for (s in 5 downTo 1) {
-            delay(1000)
-            remaining = s - 1
-        }
-    }
-    Dialog(
-        onDismissRequest = onCancel,
-        properties = DialogProperties(
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false
-        )
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(Palette.SurfaceHigh)
-                .padding(20.dp)
-        ) {
-            Text(stringResource(R.string.warning_title), textStyle(21f, Palette.Danger, FontWeight.Bold))
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.warning_selected, manager.label, manager.packageName),
-                textStyle(14f, Palette.TextDim, lineHeight = 20f)
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                stringResource(R.string.warning_body),
-                textStyle(15f, Palette.Danger, FontWeight.SemiBold, lineHeight = 22f)
-            )
-            Spacer(Modifier.height(20.dp))
-            PrimaryButton(
-                label = if (remaining > 0) stringResource(R.string.warning_wait, remaining) else stringResource(R.string.continue_label),
-                enabled = remaining == 0,
-                onClick = onContinue
-            )
-            Spacer(Modifier.height(10.dp))
-            SecondaryButton(stringResource(R.string.cancel), Modifier.fillMaxWidth(), onClick = onCancel)
-        }
-    }
-}
-
-private fun profileBuildTag(key: String): String? {
-    if (key == "auto" || key.isBlank()) return null
-    // strip trailing -4k/-16k etc
-    val base = key.replace(Regex("-\\d+k$"), "")
-    // for generic GKI key like 6.1.162-android14-11 (no build token), return null
-    if (!base.contains("ab") && !base.contains("-user-") && !base.contains("-34343818-")) return null
-    val tag = base.takeLast(4)
-    return if (tag.length == 4) tag.uppercase() else null
-}
-
-private data class ProfileOption(
-    val key: String,
-    val family: String,
-    val model: String,
-    val android: String,
-    val kernel: String,
-    val verified: Boolean?,
-    val isNew: Boolean = false,
-    val note: String? = null
-)
-
-@Composable
 private fun SimplePickerDialog(
     title: String,
     subtitle: String,
@@ -1172,6 +1088,27 @@ private fun DisclaimerDialog(
         }
     }
 }
+
+private fun profileBuildTag(key: String): String? {
+    if (key == "auto" || key.isBlank()) return null
+    // strip trailing -4k/-16k etc
+    val base = key.replace(Regex("-\\d+k$"), "")
+    // for generic GKI key like 6.1.162-android14-11 (no build token), return null
+    if (!base.contains("ab") && !base.contains("-user-") && !base.contains("-34343818-")) return null
+    val tag = base.takeLast(4)
+    return if (tag.length == 4) tag.uppercase() else null
+}
+
+private data class ProfileOption(
+    val key: String,
+    val family: String,
+    val model: String,
+    val android: String,
+    val kernel: String,
+    val verified: Boolean?,
+    val isNew: Boolean = false,
+    val note: String? = null
+)
 
 @Composable
 private fun ProfilePickerDialog(

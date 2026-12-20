@@ -4,6 +4,7 @@
     <string name="app_title">1Root</string>
 
     <string name="tab_root">Root</string>
+    <string name="tab_info">Info</string>
 
     <string name="status_running">Running</string>
     <string name="status_ready">Ready</string>
