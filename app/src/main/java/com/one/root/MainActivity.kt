@@ -88,7 +88,9 @@ import com.one.root.ui.Text
 import com.one.root.ui.textStyle
 import com.one.root.ui.AppThemeStyle
 import com.one.root.ui.ThemeConfig
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
 class MainActivity : ComponentActivity() {
@@ -184,7 +186,6 @@ private fun MagicRootApp() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showClean by remember { mutableStateOf(false) }
     var showManagers by remember { mutableStateOf(false) }
-    var showTheme by remember { mutableStateOf(false) }
     var showExploitPicker by remember { mutableStateOf(false) }
     var showDisclaimer by remember { mutableStateOf(true) }
     var disclaimerCountdown by remember { mutableIntStateOf(5) }
@@ -200,6 +201,15 @@ private fun MagicRootApp() {
     var showProfilePicker by remember { mutableStateOf(false) }
     var exploitMode by rememberSaveable { mutableStateOf(prefs.getString("exploit_mode", "98260") ?: "98260") }
     var selectedProfile by rememberSaveable { mutableStateOf(prefs.getString("profile_override", "auto") ?: "auto") }
+    var settingsSub by rememberSaveable { mutableStateOf("root") }
+    var pendingProfileKey by remember { mutableStateOf<String?>(null) }
+    var showFirstRunManagerPrompt by remember { mutableStateOf(false) }
+    var firstRunManagerPromptDone by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedManager, managers) {
+        if (!firstRunManagerPromptDone && selectedManager == null && managers.isNotEmpty()) {
+            showFirstRunManagerPrompt = true
+        }
+    }
 
     LaunchedEffect(Unit) {
         ExploitController.exploitMode = exploitMode
@@ -258,15 +268,39 @@ private fun MagicRootApp() {
                         onPickProfile = { showProfilePicker = true },
                         onCopyLog = { ExploitController.copyLog(context) }
                     )
-                    else -> InfoScreen(
+                    else -> SettingsScreen(
                         version = appVersion(context),
+                        sub = settingsSub,
+                        onSubChange = { settingsSub = it },
                         themeConfig = themeConfig,
-                        showTheme = showTheme,
-                        onToggleTheme = { showTheme = !showTheme },
+                        themeMode = themeMode,
+                        onThemeMode = { themeMode = it },
                         onThemeStyle = { themeStyle = it.id },
                         onThemeDark = { themeDark = it },
                         onThemeAmoled = { themeAmoled = it },
-                        onThemeMono = { themeMono = it }
+                        onThemeMono = { themeMono = it },
+                        managers = managers,
+                        selectedManager = selectedManager,
+                        exploitMode = exploitMode,
+                        selectedProfile = selectedProfile,
+                        disableModules = disableModules,
+                        autoSoftReboot = autoSoftReboot,
+                        advancedMode = advancedMode,
+                        busy = busy,
+                        onPickManager = {
+                            ExploitController.refreshSuManagers()
+                            showManagers = true
+                        },
+                        onOpenManager = { ExploitController.openKernelSu(context) },
+                        onPickProfile = { showProfilePicker = true },
+                        onToggleModules = {
+                            ExploitController.setDisableModules(!disableModules)
+                        },
+                        onToggleAutoSoftReboot = {
+                            ExploitController.setAutoSoftReboot(!autoSoftReboot)
+                        },
+                        onToggleAdvanced = { ExploitController.setAdvancedMode(it) },
+                        onClean = { showClean = true }
                     )
                 }
             }
@@ -321,13 +355,64 @@ private fun MagicRootApp() {
         ProfilePickerDialog(
             exploitMode = exploitMode,
             selected = selectedProfile,
-            onSelect = {
-                selectedProfile = it
-                ExploitController.profileOverride = it
-                prefs.edit().putString("profile_override", it).apply()
-                showProfilePicker = false
+            onSelect = { key ->
+                if (advancedMode && key != "auto" && key != detectAutoProfile(exploitMode).key) {
+                    pendingProfileKey = key
+                } else {
+                    selectedProfile = key
+                    ExploitController.profileOverride = key
+                    prefs.edit().putString("profile_override", key).apply()
+                    showProfilePicker = false
+                }
             },
             onDismiss = { showProfilePicker = false }
+        )
+    }
+
+    pendingProfileKey?.let { key ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { pendingProfileKey = null }) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(Palette.SurfaceHigh)
+                    .padding(20.dp)
+            ) {
+                Text(stringResource(R.string.payload_warning_title), textStyle(21f, Palette.Danger, FontWeight.Bold))
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.payload_warning_body), textStyle(14f, Palette.TextDim, lineHeight = 20f))
+                Spacer(Modifier.height(12.dp))
+                Text(key, textStyle(13f, Palette.Muted))
+                Spacer(Modifier.height(20.dp))
+                PrimaryButton(
+                    stringResource(R.string.payload_warning_continue),
+                    onClick = {
+                        selectedProfile = key
+                        ExploitController.profileOverride = key
+                        prefs.edit().putString("profile_override", key).apply()
+                        pendingProfileKey = null
+                        showProfilePicker = false
+                    }
+                )
+                Spacer(Modifier.height(10.dp))
+                SecondaryButton(stringResource(R.string.cancel), Modifier.fillMaxWidth(), onClick = { pendingProfileKey = null })
+            }
+        }
+    }
+
+    if (showFirstRunManagerPrompt) {
+        ManagerPickerDialog(
+            managers = managers,
+            selected = selectedManager,
+            onSelect = { pkg ->
+                ExploitController.selectSuManager(pkg)
+                showFirstRunManagerPrompt = false
+                firstRunManagerPromptDone = true
+            },
+            onDismiss = {
+                showFirstRunManagerPrompt = false
+                firstRunManagerPromptDone = true
+            }
         )
     }
 
@@ -347,6 +432,7 @@ private fun MagicRootApp() {
             selected = selectedManager,
             onSelect = { pkg ->
                 ExploitController.selectSuManager(pkg)
+                showManagers = false
             },
             onDismiss = { showManagers = false }
         )
@@ -689,75 +775,6 @@ private fun logTone(level: LogLevel) = when (level) {
 }
 
 @Composable
-private fun InfoScreen(
-    version: String,
-    themeConfig: ThemeConfig,
-    showTheme: Boolean,
-    onToggleTheme: () -> Unit,
-    onThemeStyle: (AppThemeStyle) -> Unit,
-    onThemeDark: (Boolean) -> Unit,
-    onThemeAmoled: (Boolean) -> Unit,
-    onThemeMono: (Boolean) -> Unit
-) {
-    val context = LocalContext.current
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 8.dp, bottom = 16.dp)
-    ) {
-        PageTitle(stringResource(R.string.info_title), stringResource(R.string.info_subtitle))
-
-        GroupHeader("Appearance")
-        Group {
-            ActionRow(
-                glyph = Glyph.Info,
-                title = "Theme",
-                subtitle = if (showTheme) "Tap to hide theme settings" else "${themeConfig.style.label} · live preview",
-                trailing = if (showTheme) "Close" else "Open",
-                trailingColor = Palette.Accent,
-                onClick = onToggleTheme
-            )
-            if (showTheme) {
-                GroupDivider(startPadding = 20.dp)
-                Column(Modifier.padding(14.dp)) {
-                    ThemeBar(themeConfig, onThemeStyle, onThemeDark, onThemeAmoled, onThemeMono)
-                }
-            }
-        }
-
-        GroupHeader(stringResource(R.string.header_target))
-        Group {
-            InfoRow("Device", "${Build.MODEL}  ${Build.DISPLAY}")
-            InfoRow(stringResource(R.string.label_kernel), System.getProperty("os.version") ?: stringResource(R.string.unknown))
-            InfoRow("Android / App", "Android ${Build.VERSION.RELEASE}  ·  v$version", divider = false)
-        }
-
-        GroupHeader("Credits")
-        Group {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                CreditLine("woshigenm", "CVE-2026-99491 original PoC")
-                CreditLine("gsmchen", "CVE-2026-99491 Samsung S25 (SM-S936U) PoC")
-                CreditLine("jonrazta89", "OneSU, S26U port, and app integration")
-                Spacer(Modifier.height(10.dp))
-                Text("Thank You", textStyle(13f, Palette.Muted, FontWeight.SemiBold))
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "@fahadalijaved  @wr3cckl3ss  @Vikramaditya015",
-                    textStyle(13f, Palette.TextDim, lineHeight = 19f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun CreditLine(name: String, role: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(name, textStyle(14f, Palette.Text, FontWeight.SemiBold))
@@ -850,6 +867,501 @@ private fun ThemeToggle(
     }
 }
 
+
+@Composable
+private fun ToggleRow(
+    glyph: Glyph,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    divider: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        GlyphIcon(glyph, if (checked) Palette.Accent else Palette.Muted, Modifier.size(24.dp))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, textStyle(16f, Palette.Text, FontWeight.SemiBold))
+            Spacer(Modifier.height(3.dp))
+            Text(subtitle, textStyle(13f, Palette.Muted))
+        }
+        Spacer(Modifier.width(12.dp))
+        androidx.compose.material3.Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled
+        )
+    }
+    if (divider) GroupDivider(startPadding = 20.dp)
+}
+
+@Composable
+private fun SettingsScreen(
+    version: String,
+    sub: String,
+    onSubChange: (String) -> Unit,
+    themeConfig: ThemeConfig,
+    themeMode: String,
+    onThemeMode: (String) -> Unit,
+    onThemeStyle: (AppThemeStyle) -> Unit,
+    onThemeDark: (Boolean) -> Unit,
+    onThemeAmoled: (Boolean) -> Unit,
+    onThemeMono: (Boolean) -> Unit,
+    managers: List<SuManager>,
+    selectedManager: SuManager?,
+    exploitMode: String,
+    selectedProfile: String,
+    disableModules: Boolean,
+    autoSoftReboot: Boolean,
+    advancedMode: Boolean,
+    busy: Boolean,
+    onPickManager: () -> Unit,
+    onOpenManager: () -> Unit,
+    onPickProfile: () -> Unit,
+    onToggleModules: () -> Unit,
+    onToggleAutoSoftReboot: () -> Unit,
+    onToggleAdvanced: (Boolean) -> Unit,
+    onClean: () -> Unit
+) {
+    BackHandler(enabled = sub != "root") { onSubChange("root") }
+    when (sub) {
+        "about" -> AboutScreen(version) { onSubChange("root") }
+        "device" -> DeviceInfoScreen(version, exploitMode, selectedProfile) { onSubChange("root") }
+        "logs" -> RunLogsScreen { onSubChange("root") }
+        else -> {
+            var showTheme by remember { mutableStateOf(false) }
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 16.dp)
+            ) {
+                PageTitle(stringResource(R.string.tab_settings), stringResource(R.string.settings_subtitle))
+
+                GroupHeader(stringResource(R.string.settings_appearance))
+                Group {
+                    ActionRow(
+                        glyph = Glyph.Bolt,
+                        title = stringResource(R.string.settings_theme_mode),
+                        subtitle = if (themeMode == "material3") "Material 3" else "Traditional (legacy)",
+                        trailing = if (themeMode == "material3") "Material 3" else "Traditional",
+                        trailingColor = Palette.Accent,
+                        iconTint = Palette.Accent,
+                        divider = true,
+                        onClick = { onThemeMode(if (themeMode == "material3") "traditional" else "material3") }
+                    )
+                    ActionRow(
+                        glyph = Glyph.Bolt,
+                        title = "Theme",
+                        subtitle = if (showTheme) "Tap to hide theme settings" else "${themeConfig.style.label} · live preview",
+                        trailing = if (showTheme) "Close" else "Open",
+                        trailingColor = Palette.Accent,
+                        iconTint = Palette.Accent,
+                        divider = false,
+                        onClick = { showTheme = !showTheme }
+                    )
+                    androidx.compose.animation.AnimatedVisibility(visible = showTheme) {
+                        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+                            ThemeBar(themeConfig, onThemeStyle, onThemeDark, onThemeAmoled, onThemeMono)
+                        }
+                    }
+                }
+
+                GroupHeader(stringResource(R.string.header_root_manager))
+                Group {
+                    ActionRow(
+                        glyph = Glyph.Shield,
+                        title = stringResource(R.string.su_manager),
+                        subtitle = selectedManager?.let { "${it.label} · ${it.packageName}" }
+                            ?: if (managers.isEmpty()) {
+                                stringResource(R.string.no_manager_found)
+                            } else {
+                                stringResource(R.string.select_manager)
+                            },
+                        trailing = if (selectedManager != null) stringResource(R.string.action_change) else stringResource(R.string.action_select),
+                        trailingColor = if (selectedManager != null) Palette.Success else Palette.Accent,
+                        iconTint = if (selectedManager != null) Palette.Success else Palette.Accent,
+                        enabled = !busy,
+                        divider = selectedManager != null,
+                        onClick = onPickManager
+                    )
+                    if (selectedManager != null) {
+                        ActionRow(
+                            glyph = Glyph.Bolt,
+                            title = stringResource(R.string.open_manager),
+                            subtitle = stringResource(R.string.open_manager_subtitle),
+                            trailing = stringResource(R.string.action_open),
+                            enabled = !busy,
+                            divider = false,
+                            onClick = onOpenManager
+                        )
+                    }
+                }
+
+                GroupHeader(stringResource(R.string.settings_run_logs))
+                Group {
+                    ActionRow(
+                        glyph = Glyph.Terminal,
+                        title = stringResource(R.string.settings_run_logs),
+                        subtitle = stringResource(R.string.settings_run_logs_subtitle),
+                        trailing = "Open",
+                        trailingColor = Palette.Accent,
+                        iconTint = Palette.Accent,
+                        divider = false,
+                        onClick = { onSubChange("logs") }
+                    )
+                }
+
+                GroupHeader(stringResource(R.string.settings_run_options))
+                Group {
+                    ToggleRow(
+                        glyph = Glyph.Box,
+                        title = stringResource(R.string.disable_modules),
+                        subtitle = stringResource(R.string.disable_modules_subtitle),
+                        checked = disableModules,
+                        enabled = !busy,
+                        onCheckedChange = { onToggleModules() }
+                    )
+                    ToggleRow(
+                        glyph = Glyph.Power,
+                        title = stringResource(R.string.auto_soft_reboot),
+                        subtitle = stringResource(R.string.auto_soft_reboot_subtitle),
+                        checked = autoSoftReboot,
+                        enabled = !busy,
+                        onCheckedChange = { onToggleAutoSoftReboot() }
+                    )
+                    ToggleRow(
+                        glyph = Glyph.Bolt,
+                        title = stringResource(R.string.advanced_mode),
+                        subtitle = stringResource(R.string.advanced_mode_subtitle),
+                        checked = advancedMode,
+                        enabled = !busy,
+                        divider = false,
+                        onCheckedChange = { onToggleAdvanced(it) }
+                    )
+                }
+
+                if (advancedMode) {
+                    GroupHeader(stringResource(R.string.settings_payload))
+                    Group {
+                        ActionRow(
+                            glyph = Glyph.Info,
+                            title = "Profile",
+                            subtitle = if (selectedProfile == "auto") "Auto → ${resolveAutoProfileLabel(exploitMode)}" else selectedProfile,
+                            trailing = if (selectedProfile == "auto") "Auto" else "Custom",
+                            trailingColor = if (selectedProfile == "auto") Palette.Success else Palette.Accent,
+                            enabled = !busy,
+                            divider = true,
+                            onClick = onPickProfile
+                        )
+                        Text(
+                            stringResource(R.string.payload_warning_body),
+                            textStyle(12.5f, Palette.Danger, lineHeight = 18f),
+                            Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp)
+                        )
+                    }
+                }
+
+                GroupHeader("Info")
+                Group {
+                    ActionRow(
+                        glyph = Glyph.Info,
+                        title = stringResource(R.string.settings_about),
+                        subtitle = "v$version",
+                        trailing = "Open",
+                        trailingColor = Palette.Accent,
+                        iconTint = Palette.Accent,
+                        divider = true,
+                        onClick = { onSubChange("about") }
+                    )
+                    ActionRow(
+                        glyph = Glyph.Shield,
+                        title = stringResource(R.string.settings_device_info),
+                        subtitle = "${Build.MANUFACTURER} ${Build.MODEL}",
+                        trailing = "Open",
+                        trailingColor = Palette.Accent,
+                        iconTint = Palette.Accent,
+                        divider = false,
+                        onClick = { onSubChange("device") }
+                    )
+                }
+
+                GroupHeader(stringResource(R.string.header_maintenance))
+                Group {
+                    ActionRow(
+                        glyph = Glyph.Trash,
+                        title = stringResource(R.string.clean_workspace),
+                        subtitle = stringResource(R.string.clean_subtitle),
+                        trailing = stringResource(R.string.action_clean),
+                        trailingColor = Palette.Muted,
+                        iconTint = Palette.Muted,
+                        enabled = !busy,
+                        divider = false,
+                        onClick = onClean
+                    )
+                }
+
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutScreen(version: String, onBack: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 16.dp)
+    ) {
+        PageTitle(stringResource(R.string.settings_about), "v$version")
+        Spacer(Modifier.height(16.dp))
+        SecondaryButton(stringResource(R.string.back), Modifier.fillMaxWidth(), onClick = onBack)
+        Spacer(Modifier.height(8.dp))
+
+        GroupHeader(stringResource(R.string.header_target))
+        Group {
+            InfoRow(stringResource(R.string.label_app), "v$version", divider = false)
+        }
+
+        GroupHeader("Credits")
+        Group {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                CreditLine("woshigenm", "CVE-2026-99491 original PoC")
+                Spacer(Modifier.height(10.dp))
+                CreditLine("gsmchen", "CVE-2026-99491 Samsung S25 (SM-S936U) PoC")
+                Spacer(Modifier.height(10.dp))
+                CreditLine("jonrazta89", "S26U port and app integration")
+                Spacer(Modifier.height(10.dp))
+                CreditLine("thecaticorn01", "Manager-agnostic KO extraction, Shizuku compatibility fixes, and app redesign")
+                Spacer(Modifier.height(10.dp))
+                Text("Thank You", textStyle(13f, Palette.Muted, FontWeight.SemiBold))
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "@fahadalijaved  @wr3cckl3ss  @Vikramaditya015",
+                    textStyle(13f, Palette.TextDim, lineHeight = 19f)
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.credits_body), textStyle(12.5f, Palette.Muted2, lineHeight = 18f))
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun DeviceInfoScreen(
+    version: String,
+    exploitMode: String,
+    selectedProfile: String,
+    onBack: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 16.dp)
+    ) {
+        PageTitle(stringResource(R.string.settings_device_info), "${Build.MANUFACTURER} ${Build.MODEL}")
+        Spacer(Modifier.height(16.dp))
+        SecondaryButton(stringResource(R.string.back), Modifier.fillMaxWidth(), onClick = onBack)
+        Spacer(Modifier.height(8.dp))
+
+        GroupHeader(stringResource(R.string.header_target))
+        Group {
+            InfoRow(stringResource(R.string.label_device), "${Build.MANUFACTURER} ${Build.MODEL}")
+            InfoRow("Codename", Build.DEVICE)
+            InfoRow("Product", Build.PRODUCT)
+            InfoRow("Hardware", Build.HARDWARE)
+            InfoRow(stringResource(R.string.label_android), "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            InfoRow(stringResource(R.string.label_build), Build.DISPLAY)
+            InfoRow("Build ID", Build.ID)
+            InfoRow("Incremental", Build.VERSION.INCREMENTAL)
+            InfoRow(stringResource(R.string.label_kernel), System.getProperty("os.version") ?: stringResource(R.string.unknown))
+            InfoRow("ABI", Build.SUPPORTED_ABIS.firstOrNull()?.toString() ?: stringResource(R.string.unknown))
+            InfoRow(stringResource(R.string.label_workdir), ExploitController.WORK)
+            InfoRow(stringResource(R.string.label_app), "v$version")
+            InfoRow(
+                "Payload profile",
+                "$exploitMode · $selectedProfile",
+                divider = false
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+private fun formatLogDate(ms: Long): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(ms))
+
+private fun formatLogSize(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+    else -> "%.1f MB".format(bytes / 1048576.0)
+}
+
+@Composable
+private fun RunLogsScreen(onBack: () -> Unit) {
+    var logs by remember { mutableStateOf<List<RunLog>>(emptyList()) }
+    var viewing by remember { mutableStateOf<RunLog?>(null) }
+    var deleteTarget by remember { mutableStateOf<RunLog?>(null) }
+
+    LaunchedEffect(Unit) {
+        logs = withContext(Dispatchers.IO) { ExploitController.listRunLogs() }
+    }
+
+    val current = viewing
+    if (current != null) {
+        RunLogViewerScreen(
+            run = current,
+            onBack = { viewing = null },
+            onDeleteRequest = { deleteTarget = current }
+        )
+    } else {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = 16.dp)
+        ) {
+            PageTitle(
+                stringResource(R.string.settings_run_logs),
+                stringResource(R.string.settings_run_logs_subtitle)
+            )
+            Spacer(Modifier.height(16.dp))
+            SecondaryButton(stringResource(R.string.back), Modifier.fillMaxWidth(), onClick = onBack)
+            Spacer(Modifier.height(16.dp))
+            if (logs.isEmpty()) {
+                Group {
+                    Text(
+                        stringResource(R.string.run_logs_empty),
+                        textStyle(14f, Palette.TextDim, lineHeight = 20f),
+                        Modifier.padding(20.dp)
+                    )
+                }
+            } else {
+                logs.forEach { run ->
+                    Group {
+                        ActionRow(
+                            glyph = Glyph.Terminal,
+                            title = run.name,
+                            subtitle = "${formatLogSize(run.sizeBytes)} · ${formatLogDate(run.modified)}",
+                            trailing = "View",
+                            trailingColor = Palette.Accent,
+                            iconTint = Palette.Accent,
+                            divider = false,
+                            onClick = { viewing = run }
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    deleteTarget?.let { target ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { deleteTarget = null }) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(Palette.SurfaceHigh)
+                    .padding(20.dp)
+            ) {
+                Text(stringResource(R.string.log_delete_title), textStyle(20f, Palette.Text, FontWeight.Bold))
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.log_delete_body, target.name),
+                    textStyle(14f, Palette.TextDim, lineHeight = 20f)
+                )
+                Spacer(Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton(stringResource(R.string.cancel), Modifier.weight(1f), onClick = { deleteTarget = null })
+                    PrimaryButton(
+                        stringResource(R.string.log_delete),
+                        Modifier.weight(1f),
+                        onClick = {
+                            ExploitController.deleteRunLog(target.file)
+                            deleteTarget = null
+                            viewing = null
+                            logs = ExploitController.listRunLogs()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RunLogViewerScreen(
+    run: RunLog,
+    onBack: () -> Unit,
+    onDeleteRequest: () -> Unit
+) {
+    val context = LocalContext.current
+    var content by remember(run.file) { mutableStateOf("") }
+    LaunchedEffect(run.file) {
+        content = withContext(Dispatchers.IO) { ExploitController.readRunLog(run.file) }
+    }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 16.dp)
+    ) {
+        PageTitle(run.name, "${formatLogSize(run.sizeBytes)} · ${formatLogDate(run.modified)}")
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton(stringResource(R.string.back), Modifier.weight(1f), onClick = onBack)
+            SecondaryButton(
+                stringResource(R.string.copy_log),
+                Modifier.weight(1f),
+                onClick = { ExploitController.copyRunLog(context, run.file) }
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton(
+                stringResource(R.string.export),
+                Modifier.weight(1f),
+                onClick = { ExploitController.exportRunLog(run.file) }
+            )
+            SecondaryButton(
+                stringResource(R.string.log_delete),
+                Modifier.weight(1f),
+                onClick = onDeleteRequest
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Group {
+            Text(
+                content.ifBlank { "(empty log)" },
+                textStyle(12f, Palette.Log, family = MonoFamily, lineHeight = 17f),
+                Modifier.padding(16.dp)
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
 @Composable
 private fun BottomNav(
     useMaterial3: Boolean,
@@ -881,7 +1393,7 @@ private fun BottomNav(
                         Modifier.size(24.dp)
                     )
                 },
-                label = { androidx.compose.material3.Text(stringResource(R.string.tab_info)) }
+                label = { androidx.compose.material3.Text(stringResource(R.string.tab_settings)) }
             )
         }
         return
@@ -909,7 +1421,7 @@ private fun BottomNav(
             )
             NavItem(
                 glyph = Glyph.Info,
-                label = stringResource(R.string.tab_info),
+                label = stringResource(R.string.tab_settings),
                 selected = selected == 1,
                 modifier = Modifier.weight(1f),
                 onClick = { onSelect(1) }
@@ -1103,8 +1615,8 @@ private fun DisclaimerDialog(
                             "- If one rooting method fails, try the alternative method. Compatibility may vary depending on your device configuration and firmware version.\n" +
                             "- The Patching Zombie method may still successfully grant root access, even if another method fails.\n\n" +
                             "Important — Parked Status\n\n" +
-                            "If your device shows as PARKED, check OneSU to verify whether root access is functioning.\n\n" +
-                            "- Root working: If root access is working in OneSU, no further action is needed.\n" +
+                            "If your device shows as PARKED, check your root manager to verify whether root access is functioning.\n\n" +
+                            "- Root working: If root access is working in your root manager, no further action is needed.\n" +
                             "- Root not working: Switch to the CVE method and try again.\n\n" +
                             "Final Reminder\n\n" +
                             "Always follow the instructions carefully and back up your important data before proceeding.\n\n" +

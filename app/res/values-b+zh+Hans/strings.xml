@@ -68,7 +68,7 @@
     <string name="info_subtitle">目标、安全与致谢</string>
     <string name="header_target">目标</string>
     <string name="header_credits">致谢</string>
-    <string name="credits_body">基于 woshigenm/CVE-2026-98260（MIT 许可证）修改。One UI 主题改编自 jonrazta89/OneSU 的 OneSU 管理器主题。</string>
+    <string name="credits_body">基于 woshigenm/CVE-2026-98260（MIT 许可证）修改。</string>
 
     <string name="dialog_root_manager">Root 管理器</string>
     <string name="picker_hint">检测到包含 KernelSU ksud 二进制的应用。</string>
